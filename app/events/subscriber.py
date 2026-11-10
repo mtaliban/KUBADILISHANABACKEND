@@ -19,7 +19,7 @@ from ..db import get_sync_db
 from ..cache import get_redis
 from ..modules.matches.matching import match_score
 from ..modules.messaging.ws_manager import manager
-from ..services.sms import send_sms, sms_enabled
+from ..services.sms import send_sms, sms_enabled, notify_user
 from ..services.fcm import send_push_to_user
 from .topics import (
     TOPIC_ALL, TOPIC_USER_REGISTERED, TOPIC_USER_PROFILE_UPDATED,
@@ -254,8 +254,19 @@ def _generate_notifications(msg, client: mqtt.Client) -> None:
                "Angalia kwenye Data Management", {})
     if topic == TOPIC_USER_REGISTERED:
         uid = payload.get("user_id")
-        u = db.users.find_one({"_id": ObjectId(uid)}, {"full_name": 1}) if uid else None
+        u = db.users.find_one({"_id": ObjectId(uid)}, {"full_name": 1, "phone_primary": 1}) if uid else None
         name = (u or {}).get("full_name", "Mtumiaji mpya")
+        # Welcome SMS kwa mtumiaji mwenyewe aliyejisajili
+        if sms_enabled() and u and u.get("phone_primary"):
+            try:
+                welcome_msg = (
+                    f"Karibu {name}! Umejisajili kwenye Kubadilishana Vituo. "
+                    f"Tutakutaarifu mara mechi ya kubadilishana itakapopatikana. "
+                    f"Ingia: esstranfer.com"
+                )
+                notify_user(u["phone_primary"], welcome_msg)
+            except Exception as e:
+                logger.exception("Welcome SMS failed: %s", e)
         notify(_admin_user_ids(db), "user.registered", f"{name} amejiunga",
                f"Kada: {payload.get('cadre_code')}", {"user_id": uid})
         # Relevant users tu: wale ambao mtu mpya anataka kuja mkoa wao, kutoka
@@ -293,14 +304,38 @@ def _generate_notifications(msg, client: mqtt.Client) -> None:
     elif topic == TOPIC_MATCH_FOUND:
         a_id, b_id = payload.get("user_a_id"), payload.get("user_b_id")
         score = round(float(payload.get("score") or 0) * 100)
-        a = db.users.find_one({"_id": ObjectId(a_id)}, {"full_name": 1, "cadre_display": 1, "category": 1}) if a_id else None
-        b = db.users.find_one({"_id": ObjectId(b_id)}, {"full_name": 1, "cadre_display": 1, "category": 1}) if b_id else None
+        a = db.users.find_one({"_id": ObjectId(a_id)}, {"full_name": 1, "cadre_display": 1, "category": 1, "phone_primary": 1}) if a_id else None
+        b = db.users.find_one({"_id": ObjectId(b_id)}, {"full_name": 1, "cadre_display": 1, "category": 1, "phone_primary": 1}) if b_id else None
         if a_id and b:
             notify([b_id], "match.found", f"{b['full_name']}, mtu mpya wa kubadilishana nawe ",
                    f"{a['full_name']} — score {score}%", {"user_id": a_id, "score": payload.get("score")})
         if b_id and a:
             notify([a_id], "match.found", f"{a['full_name']}, mtu mpya wa kubadilishana nawe ",
                    f"{b['full_name']} — score {score}%", {"user_id": b_id, "score": payload.get("score")})
+        # Match SMS — tuma kwa wote wawili (SMS + WhatsApp kwa wakati mmoja)
+        if sms_enabled() and a and b:
+            try:
+                online_ids = set(manager.online_users())
+                a_name = a.get("full_name", "?")
+                b_name = b.get("full_name", "?")
+                a_cadre = a.get("cadre_display", "")
+                b_cadre = b.get("cadre_display", "")
+                # SMS kwa A (kumwambia kuhusu B) — ikiwa A yuko offline
+                if a_id not in online_ids and a.get("phone_primary"):
+                    msg_a = (
+                        f"Hongera {a_name}! Umepata mechi ya kubadilishana na "
+                        f"{b_name} ({b_cadre}). Ingia esstranfer.com kuona maelezo."
+                    )
+                    notify_user(a["phone_primary"], msg_a)
+                # SMS kwa B (kumwambia kuhusu A) — ikiwa B yuko offline
+                if b_id not in online_ids and b.get("phone_primary"):
+                    msg_b = (
+                        f"Hongera {b_name}! Umepata mechi ya kubadilishana na "
+                        f"{a_name} ({a_cadre}). Ingia esstranfer.com kuona maelezo."
+                    )
+                    notify_user(b["phone_primary"], msg_b)
+            except Exception as e:
+                logger.exception("Match SMS failed: %s", e)
         # Notify admins — match mpya imepatikana
         if a and b:
             a_name = a.get('full_name', '?')

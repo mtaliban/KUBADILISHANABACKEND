@@ -54,13 +54,17 @@ class Settings(BaseSettings):
     mailersend_api_key: str = ""
     mailersend_from: str = "Kubadilishana Vituo <no-reply@kubadilishana.go.tz>"
 
-    # Africa's Talking SMS (https://africastalking.com) — kuwaarifu watumiaji
-    # kwa SMS halisi kwenye simu zao (k.m. user mpya ameingia) hasa wakiwa
-    # OFFLINE. Ikiwa hatuweki api_key → hakuna SMS inatuma (system inaendelea
-    # na notifications za mfumo tu — haivunjiki).
-    at_username: str = ""
-    at_api_key: str = ""
-    at_sender_id: str = ""  # optional: shortcode/alphanumeric Sender ID iliyosajiliwa
+    # NextSMS (https://nextsms.co.tz) — SMS notifications kwa watumiaji
+    # hasa wakiwa OFFLINE. Pata token: Customer Profile → Customization → API Keys.
+    # Ikiwa token haijawekwa → hakuna SMS inatuma (system inaendelea na
+    # notifications za mfumo tu — haivunjiki).
+    nextsms_api_token: str = ""
+    nextsms_sender_id: str = ""  # Sender ID iliyosajiliwa kwenye NextSMS (k.m. KUBADPORTAL)
+
+    # WhatsApp kupitia NextSMS Android Gateway.
+    # Weka jina la account yako ya WhatsApp kwenye NextSMS dashboard.
+    # Ikiwa tupu → WhatsApp haipelekwi (mfumo unaendelea bila hitilafu).
+    nextsms_whatsapp_account: str = ""  # Jina la WhatsApp account kwenye NextSMS
 
     class Config:
         env_file = ".env"
