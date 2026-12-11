@@ -312,7 +312,7 @@ def _generate_notifications(msg, client: mqtt.Client) -> None:
         if b_id and a:
             notify([a_id], "match.found", f"{a['full_name']}, mtu mpya wa kubadilishana nawe ",
                    f"{b['full_name']} — score {score}%", {"user_id": b_id, "score": payload.get("score")})
-        # Match SMS — tuma kwa wote wawili (SMS + WhatsApp kwa wakati mmoja)
+        # Match SMS — tuma kwa wote wawili kwa SMS ya kawaida (hakuna WhatsApp)
         if sms_enabled() and a and b:
             try:
                 online_ids = set(manager.online_users())

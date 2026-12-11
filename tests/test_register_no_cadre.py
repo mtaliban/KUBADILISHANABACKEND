@@ -43,6 +43,7 @@ def _payload(**over) -> dict:
     base = {
         "full_name": "Mfugaji Mkuu",
         "phone_primary": "0712000111",
+        "phone_whatsapp": "0712000112",
         "category": "mifugo",
         "cadre_code": "",
         "subjects": [],

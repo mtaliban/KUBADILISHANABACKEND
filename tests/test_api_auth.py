@@ -6,6 +6,7 @@ def register_payload(**overrides) -> dict:
     payload = {
         "full_name": "Kieffer Madyedye",
         "phone_primary": "0712345678",
+        "phone_whatsapp": "0712345679",  # lazima kwenye usajili
         "password": "siri-kali",
         "category": "health",
         "cadre_code": "CO",

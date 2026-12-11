@@ -1,12 +1,17 @@
-"""SMS na WhatsApp kupitia NextSMS — kuwaarifu watumiaji kwenye simu zao.
+"""SMS kupitia Africa's Talking — kuwaarifu watumiaji kwenye simu zao.
 
-Inatumia REST API ya NextSMS v2 (https://messaging-service.co.tz).
-Ikiwa NEXTSMS_API_TOKEN haijawekwa → SMS/WhatsApp hazitumi (haivunjiki).
+Inatumia REST API ya Africa's Talking v1:
+    POST https://api.africastalking.com/version1/messaging
+    header: apiKey
+    body (form): username, to, message, from
+
+Ikiwa AT_API_KEY haijawekwa → SMS hazitumi (haivunjiki).
 
 Mfano wa .env:
-    NEXTSMS_API_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxx
-    NEXTSMS_SENDER_ID=KUBADPORTAL
-    NEXTSMS_WHATSAPP_ACCOUNT=KubadilishanaWA   # tupu = WhatsApp imezimwa
+    AT_USERNAME=Kubdportal
+    AT_API_KEY=atsk_xxxxxxxxxxxxxxxxxxxxxxxx
+    AT_SENDER_ID=KUBADPORTAL
+    AT_BASE_URL=https://api.africastalking.com
 """
 import logging
 
@@ -16,42 +21,83 @@ from ..config import settings
 
 logger = logging.getLogger(__name__)
 
-_BASE = "https://messaging-service.co.tz"
-_SMS_ENDPOINT = f"{_BASE}/api/sms/v2/text/single"
-_WA_ENDPOINT  = f"{_BASE}/api/whatsapp/v2/text/single"
-_TIMEOUT = 10.0
+_TIMEOUT = 15.0
+_MAX_PER_REQUEST = 100  # AT inakubali namba nyingi kwa ombi moja (comma-separated)
+_DEFAULT_BASE = "https://api.africastalking.com"
 
 
 def sms_enabled() -> bool:
-    return bool(settings.nextsms_api_token.strip())
+    return bool(settings.at_api_key.strip()) and bool(settings.at_username.strip())
 
 
-def whatsapp_enabled() -> bool:
-    return bool(settings.nextsms_api_token.strip()) and bool(settings.nextsms_whatsapp_account.strip())
+def _endpoint() -> str:
+    base = (settings.at_base_url.strip() or _DEFAULT_BASE).rstrip("/")
+    return f"{base}/version1/messaging"
 
 
 def _headers() -> dict:
     return {
-        "Authorization": f"Bearer {settings.nextsms_api_token.strip()}",
+        "apiKey": settings.at_api_key.strip(),
         "Accept": "application/json",
-        "Content-Type": "application/json",
+        "Content-Type": "application/x-www-form-urlencoded",
     }
 
 
 def _normalize_phone(phone: str) -> str | None:
-    """Geuza namba kuwa format ya NextSMS: 255XXXXXXXXX (bila +)."""
-    digits = phone.strip().replace(" ", "").replace("-", "")
-    if digits.startswith("+255"):
-        digits = digits[1:]
-    elif digits.startswith("0") and len(digits) == 10:
+    """Geuza namba kuwa format ya Africa's Talking: +255XXXXXXXXX."""
+    digits = "".join(ch for ch in phone if ch.isdigit())
+    if len(digits) == 10 and digits.startswith("0"):
         digits = "255" + digits[1:]
-    if not digits.startswith("255") or len(digits) != 12:
+    elif len(digits) == 9:
+        digits = "255" + digits
+    if len(digits) != 12 or not digits.startswith("255"):
         return None
-    return digits
+    return "+" + digits
 
 
-def send_sms(phone: str, message: str) -> bool:
-    """Tuma SMS ya internet moja kwa namba ya Tanzania."""
+def _post(numbers: list[str], message: str, limit: int = 160) -> httpx.Response | None:
+    if not numbers or not message:
+        return None
+
+    data = {
+        "username": settings.at_username.strip(),
+        "to": ",".join(numbers),
+        "message": message[:limit],
+    }
+    sender = settings.at_sender_id.strip()
+    if sender:
+        # Bila `from`, AT hurejesha 401 bandia kwenye akaunti za Tanzania.
+        data["from"] = sender
+
+    with httpx.Client(timeout=_TIMEOUT) as client:
+        return client.post(_endpoint(), data=data, headers=_headers())
+
+
+def _count_sent(resp: httpx.Response, label: str) -> int:
+    # AT hurudisha 201 kwa SMS iliyopokelewa, 200 kwa baadhi ya kesi.
+    if resp.status_code not in (200, 201):
+        logger.warning("AT %s HTTP %s → %s", label, resp.status_code, resp.text[:200])
+        return 0
+
+    payload = resp.json().get("SMSMessageData", {})
+    sent = 0
+    for recipient in payload.get("Recipients", []):
+        if recipient.get("statusCode") == 100 or recipient.get("status") == "Success":
+            sent += 1
+        else:
+            logger.warning(
+                "AT %s imekataliwa → %s: %s",
+                label,
+                recipient.get("number"),
+                recipient.get("status"),
+            )
+    if sent == 0:
+        logger.warning("AT %s haikutuma: %s", label, payload.get("Message"))
+    return sent
+
+
+def send_sms(phone: str, message: str, limit: int = 160) -> bool:
+    """Tuma SMS moja kwa namba ya Tanzania (`limit` = urefu wa maandishi)."""
     if not sms_enabled():
         logger.info("SMS imezimwa — skip kwa %s", phone)
         return False
@@ -63,100 +109,27 @@ def send_sms(phone: str, message: str) -> bool:
         logger.warning("SMS skip — namba si sahihi: %s", phone)
         return False
 
-    body = {
-        "from": settings.nextsms_sender_id.strip() or "NEXTSMS",
-        "to": number,
-        "text": message[:160],
-    }
     try:
-        with httpx.Client(timeout=_TIMEOUT) as client:
-            resp = client.post(_SMS_ENDPOINT, json=body, headers=_headers())
-
-        if resp.status_code != 200:
-            logger.warning("NextSMS HTTP %s → %s (to %s)", resp.status_code, resp.text[:200], number)
+        resp = _post([number], message, limit)
+        if resp is None:
             return False
-
-        messages = resp.json().get("messages", [])
-        if not messages:
-            logger.warning("NextSMS jibu tupu kwa %s", number)
-            return False
-
-        status = messages[0].get("status", {})
-        if status.get("groupName") == "REJECTED":
-            logger.warning("NextSMS REJECTED → %s: %s", number, status.get("name"))
-            return False
-
-        logger.info("SMS ✓ → %s (%s)", number, status.get("name", "PENDING"))
-        return True
-
+        return _count_sent(resp, "SMS") > 0
     except Exception as e:
         logger.exception("SMS error → %s: %s", number, e)
         return False
 
 
-def send_whatsapp(phone: str, template: str, params: list[str]) -> bool:
-    """Tuma WhatsApp template message kupitia NextSMS.
-
-    Inahitaji:
-    - NEXTSMS_WHATSAPP_ACCOUNT imewekwa kwenye .env
-    - Template imeidhinishwa na Meta kwenye NextSMS dashboard
-    - params = orodha ya maneno ya kujaza kwenye {{1}}, {{2}}, ...
-    """
-    if not whatsapp_enabled():
-        logger.info("WhatsApp imezimwa — skip kwa %s", phone)
-        return False
-    if not phone or not template:
-        return False
-
-    number = _normalize_phone(phone)
-    if not number:
-        logger.warning("WhatsApp skip — namba si sahihi: %s", phone)
-        return False
-
-    body = {
-        "account": settings.nextsms_whatsapp_account.strip(),
-        "template": template,
-        "to": [int(number)],
-        "personalisation": [{f"param{i+1}": v for i, v in enumerate(params)}],
-    }
-    try:
-        with httpx.Client(timeout=_TIMEOUT) as client:
-            resp = client.post(_WA_ENDPOINT, json=body, headers=_headers())
-
-        if resp.status_code != 200:
-            logger.warning("WhatsApp HTTP %s → %s (to %s)", resp.status_code, resp.text[:200], number)
-            return False
-
-        messages = resp.json().get("messages", [])
-        if not messages:
-            return False
-
-        status = messages[0].get("status", {})
-        if status.get("groupName") == "REJECTED":
-            logger.warning("WhatsApp REJECTED → %s: %s", number, status.get("name"))
-            return False
-
-        logger.info("WhatsApp ✓ → %s (%s)", number, status.get("name", "PENDING"))
-        return True
-
-    except Exception as e:
-        logger.exception("WhatsApp error → %s: %s", number, e)
-        return False
-
-
 def notify_user(phone: str, sms_text: str, wa_template: str = "", wa_params: list[str] | None = None) -> None:
-    """Tuma SMS ya internet NA WhatsApp kwa wakati mmoja.
+    """Mwasilishe ujumbe kwa mtumiaji kwa SMS.
 
-    SMS inatumwa daima (ikiwa token ipo).
-    WhatsApp inatumwa ikiwa NEXTSMS_WHATSAPP_ACCOUNT na template zimewekwa.
+    WhatsApp haitumiki kwa sasa. Parameters za WhatsApp zinabaki kwa
+    backward compatibility, lakini hazitumiki.
     """
     send_sms(phone, sms_text)
-    if wa_template:
-        send_whatsapp(phone, wa_template, wa_params or [])
 
 
 def send_bulk_sms(phones: list[str], message: str) -> int:
-    """Tuma SMS kwa watu wengi (batches za 500)."""
+    """Tuma SMS kwa watu wengi (makundi ya 100 kwa ombi moja)."""
     if not sms_enabled() or not phones or not message:
         return 0
 
@@ -165,25 +138,14 @@ def send_bulk_sms(phones: list[str], message: str) -> int:
         return 0
 
     sent = 0
-    batch_size = 500
-    sender = settings.nextsms_sender_id.strip() or "NEXTSMS"
-
-    for i in range(0, len(numbers), batch_size):
-        batch = numbers[i : i + batch_size]
-        body = {"from": sender, "to": batch, "text": message[:160]}
+    for i in range(0, len(numbers), _MAX_PER_REQUEST):
+        batch = numbers[i : i + _MAX_PER_REQUEST]
         try:
-            with httpx.Client(timeout=_TIMEOUT) as client:
-                resp = client.post(_SMS_ENDPOINT, json=body, headers=_headers())
-
-            if resp.status_code != 200:
-                logger.warning("NextSMS bulk HTTP %s (batch %d)", resp.status_code, i)
+            resp = _post(batch, message)
+            if resp is None:
                 continue
-
-            for m in resp.json().get("messages", []):
-                if m.get("status", {}).get("groupName") != "REJECTED":
-                    sent += 1
-
+            sent += _count_sent(resp, f"bulk batch {i}")
         except Exception as e:
-            logger.exception("NextSMS bulk error (batch %d): %s", i, e)
+            logger.exception("AT bulk error (batch %d): %s", i, e)
 
     return sent

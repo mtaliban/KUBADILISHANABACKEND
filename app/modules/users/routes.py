@@ -19,6 +19,7 @@ router = APIRouter(prefix="/users", tags=["users"])
 class UpdateProfileRequest(BaseModel):
     full_name: Optional[str] = Field(None, min_length=3, max_length=100)
     phone_alt: Optional[str] = None
+    phone_whatsapp: Optional[str] = None
     phone_primary: Optional[str] = None
     subjects: Optional[list[str]] = None
     cadre_code: Optional[str] = None
@@ -55,6 +56,7 @@ def _to_response(user: dict):
         "full_name": user["full_name"],
         "phone_primary": user["phone_primary"],
         "phone_alt": user.get("phone_alt"),
+        "phone_whatsapp": user.get("phone_whatsapp"),
         "email": user.get("email"),
         "email_verified": user.get("email_verified", False),
         "category": user["category"],
@@ -86,6 +88,14 @@ async def update_me(body: UpdateProfileRequest, user=Depends(current_user)):
         updates["full_name"] = body.full_name.strip()
     if body.phone_alt is not None:
         updates["phone_alt"] = body.phone_alt
+    if body.phone_whatsapp is not None:
+        if body.phone_whatsapp.strip():
+            try:
+                updates["phone_whatsapp"] = normalize_phone(body.phone_whatsapp)
+            except ValueError as e:
+                raise HTTPException(422, str(e))
+        else:
+            updates["phone_whatsapp"] = None
     if body.phone_primary is not None:
         try:
             phone = normalize_phone(body.phone_primary)

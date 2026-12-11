@@ -20,3 +20,6 @@ services/analytics-service/csv_output/*.csv
 .venv-test/
 csv_output/
 config/
+
+# local key file (never commit)
+AT_KEY.txt

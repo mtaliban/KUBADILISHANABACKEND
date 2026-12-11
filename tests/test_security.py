@@ -106,7 +106,7 @@ async def _seed_cadres(db):
 
 
 async def _register_body(phone: str) -> dict:
-    return {"full_name": "Mtu Mkuu", "phone_primary": phone, "password": "secret123",
+    return {"full_name": "Mtu Mkuu", "phone_primary": phone, "phone_whatsapp": "0713000222", "password": "secret123",
             "category": "health", "cadre_code": "CO", "subjects": [],
             "current_station": {"region_id": 17, "region_name": "Mwanza", "district_id": 1701,
                                 "district_name": "Nyamagana Dc"},

@@ -54,17 +54,24 @@ class Settings(BaseSettings):
     mailersend_api_key: str = ""
     mailersend_from: str = "Kubadilishana Vituo <no-reply@kubadilishana.go.tz>"
 
-    # NextSMS (https://nextsms.co.tz) — SMS notifications kwa watumiaji
-    # hasa wakiwa OFFLINE. Pata token: Customer Profile → Customization → API Keys.
-    # Ikiwa token haijawekwa → hakuna SMS inatuma (system inaendelea na
+    # Africa's Talking (https://africastalking.com) — SMS notifications kwa
+    # watumiaji hasa wakiwa OFFLINE. Key: dashboard → Settings → API Key.
+    # Ikiwa key haijawekwa → hakuna SMS inatuma (system inaendelea na
     # notifications za mfumo tu — haivunjiki).
-    nextsms_api_token: str = ""
-    nextsms_sender_id: str = ""  # Sender ID iliyosajiliwa kwenye NextSMS (k.m. KUBADPORTAL)
+    at_username: str = "Kubdportal"
+    at_api_key: str = ""
+    at_sender_id: str = "KUBADPORTAL"  # Sender ID iliyosajiliwa kwenye AT
+    at_base_url: str = "https://api.africastalking.com"
 
-    # WhatsApp kupitia NextSMS Android Gateway.
-    # Weka jina la account yako ya WhatsApp kwenye NextSMS dashboard.
-    # Ikiwa tupu → WhatsApp haipelekwi (mfumo unaendelea bila hitilafu).
-    nextsms_whatsapp_account: str = ""  # Jina la WhatsApp account kwenye NextSMS
+    # Africa's Talking WhatsApp (chat.africastalking.com). HAITUMIKI kwa sasa:
+    # namba ya WhatsApp haijaunganishwa kwenye akaunti ya AT, hivyo ujumbe
+    # wote hutumwa kwa SMS tu. Fields zinabaki tayari kwa siku zijazo.
+    at_wa_number: str = "+255627104501"
+    at_wa_base_url: str = "https://chat.africastalking.com"
+
+    # Tovuti ya mbele — inatumika kujenga link za SMS/WhatsApp (mfano link ya
+    # "Nimepata mtu wa kubadilishana").
+    public_web_url: str = "https://esstranfer.com"
 
     class Config:
         env_file = ".env"

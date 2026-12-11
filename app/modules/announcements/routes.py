@@ -4,19 +4,22 @@
   every recipient so the subscriber turns it into a notification for each user.
 - Any user can list active announcements aimed at them and dismiss (cancel) them.
 """
-from datetime import datetime, timezone
+import logging
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from bson import ObjectId
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from ...db import get_db
+from ...db import get_db, get_sync_db
 from ...cache import cached
 from ...security import current_user, current_admin
 from ...events.publisher import publish
 from ...events.topics import TOPIC_ANNOUNCEMENT
+from ...services import notify
 
 router = APIRouter(tags=["announcements"])
+logger = logging.getLogger(__name__)
 
 
 class AnnouncementCreate(BaseModel):
@@ -25,6 +28,31 @@ class AnnouncementCreate(BaseModel):
     audience: str = "all"  # 'all' | 'user' | code ya idara (k.m. health, education, au mpya)
     audiences: list[str] = Field(default_factory=list)  # multi-select: ['all'] au ['health', 'education'] au ['user']
     target_user_id: Optional[str] = None
+
+    # Njia za kutuma. app = notification ya ndani, sms = SMS ya AT.
+    # WhatsApp haitumiki kwa sasa — haipo kwenye default.
+    channels: list[str] = Field(default_factory=lambda: ["app", "sms"])
+    # Vichujio vya ziada (hiari)
+    destination_region_ids: list[int] = Field(default_factory=list)  # wanaokwenda mikoa hii
+    registered_after_days: Optional[int] = Field(None, ge=1, le=3650)  # zaidi ya siku hizi
+    registered_before_days: Optional[int] = Field(None, ge=1, le=3650)  # ndani ya siku hizi
+    link: Optional[str] = Field(None, max_length=300)
+
+
+def _extra_filters(body: AnnouncementCreate) -> dict:
+    """Vichujio vya ziada: mkoa wa kwenda na muda tangu kujisajili."""
+    f: dict = {}
+    if body.destination_region_ids:
+        f["desired_destinations.region_id"] = {"$in": body.destination_region_ids}
+    created: dict = {}
+    now = datetime.now(timezone.utc)
+    if body.registered_after_days:
+        created["$lte"] = now - timedelta(days=body.registered_after_days)
+    if body.registered_before_days:
+        created["$gte"] = now - timedelta(days=body.registered_before_days)
+    if created:
+        f["created_at"] = created
+    return f
 
 
 async def _resolve_recipients(db, body: AnnouncementCreate) -> list[str]:
@@ -45,16 +73,44 @@ async def _resolve_recipients(db, body: AnnouncementCreate) -> list[str]:
         auds = [body.audience]
 
     if "all" in (body.audiences or []) or body.audience == "all" or not auds:
-        cur = db.users.find({"status": "active"}, {"_id": 1})
+        cur = db.users.find({"status": "active", **_extra_filters(body)}, {"_id": 1})
         return [str(u["_id"]) async for u in cur]
 
     # Idara nyingi (dynamic) — mtu yeyote wa idara yoyote iliyochaguliwa anapokea
-    cur = db.users.find({"category": {"$in": auds}, "status": "active"}, {"_id": 1})
+    cur = db.users.find({"category": {"$in": auds}, "status": "active", **_extra_filters(body)}, {"_id": 1})
     return [str(u["_id"]) async for u in cur]
 
 
+def _announcement_text(title: str, message: str, link: str | None) -> str:
+    text = f"{title}\n{message}"
+    if link:
+        text += f"\n{link}"
+    return text
+
+
+def _broadcast(recipients: list[str], title: str, message: str, link: str | None, channels: list[str]) -> None:
+    """Tuma SMS kwa walengwa (background — ombi halisubiri)."""
+    chans = [c for c in (channels or []) if c == "sms"]
+    if not chans or not recipients:
+        return
+    db = get_sync_db()
+    text = _announcement_text(title, message, link)
+    sent: dict[str, int] = {}
+    for uid in recipients:
+        try:
+            u = db.users.find_one({"_id": ObjectId(uid)}, {"phone_primary": 1, "phone_whatsapp": 1, "full_name": 1})
+            if not u:
+                continue
+            used = notify.dispatch(u, text, chans, sms_limit=480)
+            if used:
+                sent[used] = sent.get(used, 0) + 1
+        except Exception:
+            continue
+    logger.info("Tangazo '%s' limetumwa: %s", title, sent)
+
+
 @router.post("/admin/announcements", tags=["admin"])
-async def send_announcement(body: AnnouncementCreate, admin=Depends(current_admin)):
+async def send_announcement(body: AnnouncementCreate, background: BackgroundTasks, admin=Depends(current_admin)):
     """Admin sends a tangazo to all users / a category / a single user."""
     db = get_db()
     recipients = await _resolve_recipients(db, body)
@@ -71,6 +127,11 @@ async def send_announcement(body: AnnouncementCreate, admin=Depends(current_admi
         "audience": doc_audience,
         "audiences": aud_store,
         "target_user_id": body.target_user_id,
+        "channels": notify.normalise_channels(body.channels),
+        "destination_region_ids": body.destination_region_ids,
+        "registered_after_days": body.registered_after_days,
+        "registered_before_days": body.registered_before_days,
+        "link": body.link,
         "recipient_ids": recipients,
         "recipient_count": len(recipients),
         "created_by": str(admin["_id"]),
@@ -92,11 +153,14 @@ async def send_announcement(body: AnnouncementCreate, admin=Depends(current_admi
     }
     for uid in recipients:
         publish(f"{TOPIC_ANNOUNCEMENT}/{uid}", {**base, "user_id": uid})
+    # SMS zinatumwa nyuma (background) — ombi halisubiri.
+    background.add_task(_broadcast, recipients, doc["title"], doc["message"], doc["link"], doc["channels"])
     return {
         "announcement_id": ann_id,
         "sent_to": len(recipients),
         "audience": doc_audience,
         "audiences": aud_store,
+        "channels": doc["channels"],
         "created_at": now.isoformat(),
     }
 
@@ -171,7 +235,7 @@ async def admin_list_announcements(_=Depends(current_admin), limit: int = Query(
 
 
 @router.post("/admin/announcements/{announcement_id}/resend", tags=["admin"])
-async def resend_announcement(announcement_id: str, admin=Depends(current_admin)):
+async def resend_announcement(announcement_id: str, background: BackgroundTasks, admin=Depends(current_admin)):
     """Tuma tena tangazo lililotumwa — kwa walengwa WOTE wa sasa (recipients
     wanahesabiwa upya — watumiaji wapya wanaojiunga wanaingia pia)."""
     db = get_db()
@@ -183,6 +247,11 @@ async def resend_announcement(announcement_id: str, admin=Depends(current_admin)
         audience=doc.get("audience", "all"),
         audiences=doc.get("audiences") or [doc.get("audience", "all")],
         target_user_id=doc.get("target_user_id"),
+        channels=doc.get("channels") or ["app", "sms"],
+        destination_region_ids=doc.get("destination_region_ids") or [],
+        registered_after_days=doc.get("registered_after_days"),
+        registered_before_days=doc.get("registered_before_days"),
+        link=doc.get("link"),
     )
     recipients = await _resolve_recipients(db, body)
     now = datetime.now(timezone.utc)
@@ -190,6 +259,12 @@ async def resend_announcement(announcement_id: str, admin=Depends(current_admin)
         "title": body.title,
         "message": body.message,
         "audience": body.audience,
+        "audiences": body.audiences or [body.audience],
+        "channels": notify.normalise_channels(body.channels),
+        "destination_region_ids": body.destination_region_ids,
+        "registered_after_days": body.registered_after_days,
+        "registered_before_days": body.registered_before_days,
+        "link": body.link,
         "target_user_id": body.target_user_id,
         "recipient_ids": recipients,
         "recipient_count": len(recipients),
@@ -212,11 +287,13 @@ async def resend_announcement(announcement_id: str, admin=Depends(current_admin)
     }
     for uid in recipients:
         publish(f"{TOPIC_ANNOUNCEMENT}/{uid}", {**base, "user_id": uid})
+    background.add_task(_broadcast, recipients, new_doc["title"], new_doc["message"], new_doc["link"], new_doc["channels"])
     return {
         "announcement_id": ann_id,
         "sent_to": len(recipients),
         "audience": body.audience,
         "audiences": body.audiences or [body.audience],
+        "channels": new_doc["channels"],
         "created_at": now.isoformat(),
     }
 

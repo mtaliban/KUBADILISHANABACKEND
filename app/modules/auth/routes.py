@@ -114,6 +114,11 @@ async def register(body: RegisterRequest):
             phone_alt = normalize_phone(body.phone_alt)
         except ValueError as e:
             raise HTTPException(422, f"phone_alt: {e}")
+    # Namba ya WhatsApp ni LAZIMA kwenye usajili.
+    try:
+        phone_whatsapp = normalize_phone(body.phone_whatsapp)
+    except ValueError as e:
+        raise HTTPException(422, f"phone_whatsapp: {e}")
 
     # Idara mpya (k.m. Mifugo/Kilimo) inaweza kuwa HAIJAWEKWA kada bado —
     # mtumiaji anajiunga bila kada (cadre_code="") na bado anapatana na wenzake
@@ -138,6 +143,7 @@ async def register(body: RegisterRequest):
 
     now = datetime.now(timezone.utc)
     doc = {        "full_name": body.full_name.strip(), "phone_primary": phone, "phone_alt": phone_alt,
+        "phone_whatsapp": phone_whatsapp,
         "password_hash": hash_password(body.password) if body.password else None,
         "category": body.category, "cadre_code": body.cadre_code,
         "cadre_display": cadre_display, "subjects": body.subjects,

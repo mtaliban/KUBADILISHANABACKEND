@@ -35,6 +35,9 @@ class RegisterRequest(BaseModel):
     full_name: str = Field(..., min_length=3, max_length=100)
     phone_primary: str
     phone_alt: Optional[str] = None
+    # Namba ya WhatsApp — LAZIMA kwenye usajili. Notification za SMS
+    # hutumwa kwenye phone_primary (namba ya kawaida).
+    phone_whatsapp: str
     password: str | None = None  # Hiari — login ni kwa namba ya simu tu
     category: str  # code ya idara (health/education au nyingine)
     employment_sector: Optional[str] = None  # 'wizara_afya' | 'tamisemi' — kwa afya tu
