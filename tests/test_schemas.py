@@ -73,10 +73,11 @@ def test_register_request_deduplicates_subjects():
     assert req.subjects == ["MATH", "PHYS", "BIO"]
 
 
-def test_register_request_rejects_more_than_15_destinations():
-    many = [DESTINATION] * 16
-    with pytest.raises(ValidationError):
-        RegisterRequest.model_validate(valid_payload(desired_destinations=many))
+def test_register_request_allows_many_destinations():
+    # Kikomo cha 15 kimeondolewa — maombi ya maeneo mengi yanakubaliwa.
+    many = [DESTINATION] * 20
+    req = RegisterRequest.model_validate(valid_payload(desired_destinations=many))
+    assert len(req.desired_destinations) == 20
 
 
 def test_register_request_allows_optional_fields():
