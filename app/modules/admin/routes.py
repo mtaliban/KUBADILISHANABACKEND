@@ -2990,3 +2990,224 @@ async def admin_mark_page_seen(body: dict, admin=Depends(current_admin)):
         upsert=True,
     )
     return {"ok": True}
+
+
+# ─── Profile Gate Settings (B3) ──────────────────────────────────────────────
+
+class ProfileGateSettings(BaseModel):
+    enabled: bool
+    message: Optional[str] = None  # ujumbe wa kuonyesha kwenye app
+
+
+@router.get("/settings/profile-gate")
+async def get_profile_gate(admin=Depends(current_admin)):
+    db = get_db()
+    doc = await db.settings.find_one({"key": "profile_gate"})
+    return {
+        "enabled": bool(doc.get("enabled", False)) if doc else False,
+        "message": doc.get("message", "") if doc else "",
+    }
+
+
+@router.put("/settings/profile-gate")
+async def set_profile_gate(body: ProfileGateSettings, admin=Depends(current_admin)):
+    db = get_db()
+    await db.settings.update_one(
+        {"key": "profile_gate"},
+        {"$set": {"enabled": body.enabled, "message": body.message or "", "updated_at": datetime.now(timezone.utc)}},
+        upsert=True,
+    )
+    return {"ok": True, "enabled": body.enabled}
+
+
+@router.post("/notify-incomplete")
+async def notify_incomplete_profiles(admin=Depends(current_admin)):
+    """Tuma SMS kwa watumiaji wote ambao hawajakamilisha profile yao."""
+    from ...services.sms import send_bulk_sms
+    db = get_db()
+    cursor = db.users.find(
+        {"status": "active", "is_admin": {"$ne": True}, "profile_complete": {"$ne": True}},
+        {"phone_primary": 1, "full_name": 1},
+    )
+    phones, count = [], 0
+    async for u in cursor:
+        phones.append(u["phone_primary"])
+        count += 1
+    if not phones:
+        return {"ok": True, "sent": 0}
+    msg = "Karibu Kubadilishana. Tafadhali kamilisha taarifa zako ili uweze kuonekana kwenye orodha ya kubadilishana."
+    sent = await asyncio.get_event_loop().run_in_executor(None, send_bulk_sms, phones, msg)
+    return {"ok": True, "total_users": count, "sent": sent}
+
+
+# ─── Outcome Token (B6) ───────────────────────────────────────────────────────
+
+import secrets as _secrets
+
+@router.post("/jibu-token/{user_id}")
+async def create_jibu_token(user_id: str, admin=Depends(current_admin)):
+    """Tengeneza token ya mtu mmoja kwa ajili ya kujaza matokeo (bila kuingia)."""
+    db = get_db()
+    try:
+        oid = ObjectId(user_id)
+    except Exception:
+        raise HTTPException(400, "Invalid user_id")
+    user = await db.users.find_one({"_id": oid}, {"full_name": 1})
+    if not user:
+        raise HTTPException(404, "Mtumiaji hapo")
+    token = _secrets.token_urlsafe(24)
+    expires = datetime.now(timezone.utc) + timedelta(days=30)
+    await db.jibu_tokens.update_one(
+        {"user_id": oid},
+        {"$set": {"token": token, "expires_at": expires, "created_at": datetime.now(timezone.utc)}},
+        upsert=True,
+    )
+    return {"ok": True, "token": token, "expires_at": expires.isoformat(), "user_name": user["full_name"]}
+
+
+@router.get("/jibu")
+async def jibu_outcome_page(t: str = Query(...)):
+    """Angalia token na rudisha taarifa za mtumiaji (kwa page ya public jibu)."""
+    db = get_db()
+    doc = await db.jibu_tokens.find_one({"token": t})
+    if not doc or doc.get("expires_at") < datetime.now(timezone.utc):
+        raise HTTPException(404, "Kiungo kimekwisha au hakipo")
+    user = await db.users.find_one({"_id": doc["user_id"]}, {"full_name": 1, "cadre_display": 1, "category": 1, "outcome": 1})
+    if not user:
+        raise HTTPException(404, "Mtumiaji hapo")
+    return {
+        "valid": True,
+        "user_id": str(user["_id"]),
+        "full_name": user["full_name"],
+        "cadre_display": user.get("cadre_display"),
+        "category": user.get("category"),
+        "current_outcome": user.get("outcome"),
+    }
+
+
+@router.post("/jibu")
+async def submit_outcome_via_token(body: dict):
+    """Mtumiaji ajaze matokeo kupitia token (bila JWT)."""
+    t = body.get("token", "")
+    outcome = body.get("outcome", "")
+    if outcome not in ("got_transfer", "found_partner", "transferred", "none"):
+        raise HTTPException(400, "outcome si sahihi")
+    db = get_db()
+    doc = await db.jibu_tokens.find_one({"token": t})
+    if not doc or doc.get("expires_at") < datetime.now(timezone.utc):
+        raise HTTPException(404, "Kiungo kimekwisha au hakipo")
+    now = datetime.now(timezone.utc)
+    updates: dict = {"outcome": outcome, "updated_at": now}
+    if outcome != "none":
+        updates["outcome_at"] = now
+    await db.users.update_one({"_id": doc["user_id"]}, {"$set": updates})
+    return {"ok": True, "outcome": outcome}
+
+
+# ─── Contacts Full (B7) ───────────────────────────────────────────────────────
+
+@router.get("/contacts")
+async def admin_contacts(
+    admin=Depends(current_admin),
+    page: int = Query(1, ge=1),
+    limit: int = Query(50, le=200),
+    category: Optional[str] = None,
+    region_id: Optional[int] = None,
+    cadre_code: Optional[str] = None,
+    outcome: Optional[str] = None,
+    q: Optional[str] = None,
+):
+    """Orodha ya watumiaji wote wenye fields kamili — kwa admin contacts page."""
+    db = get_db()
+    filt: dict = {"status": "active", "is_admin": {"$ne": True}}
+    if category:
+        filt["category"] = category
+    if cadre_code:
+        filt["cadre_code"] = cadre_code
+    if region_id is not None:
+        filt["current_station.region_id"] = region_id
+    if outcome:
+        filt["outcome"] = outcome
+    if q:
+        rx = re.escape(q.strip())
+        filt["$or"] = [
+            {"full_name": {"$regex": rx, "$options": "i"}},
+            {"phone_primary": {"$regex": rx}},
+        ]
+    skip = (page - 1) * limit
+    total = await db.users.count_documents(filt)
+    cursor = db.users.find(filt, {"password_hash": 0}).sort("created_at", -1).skip(skip).limit(limit)
+    users = []
+    async for u in cursor:
+        created = u.get("created_at")
+        users.append({
+            "user_id": str(u["_id"]),
+            "full_name": u.get("full_name"),
+            "phone_primary": u.get("phone_primary"),
+            "phone_alt": u.get("phone_alt"),
+            "category": u.get("category"),
+            "cadre_code": u.get("cadre_code"),
+            "cadre_display": u.get("cadre_display"),
+            "sector": u.get("sector"),
+            "salary_scheme": u.get("salary_scheme"),
+            "salary_grade": u.get("salary_grade"),
+            "cheo": u.get("cheo"),
+            "fani": u.get("fani"),
+            "education_level": u.get("education_level"),
+            "edu_qualification": u.get("edu_qualification"),
+            "institution": u.get("institution"),
+            "institution_name": u.get("institution_name"),
+            "current_station": u.get("current_station"),
+            "desired_destinations": u.get("desired_destinations", []),
+            "subjects": u.get("subjects", []),
+            "dmomba": u.get("dmomba"),
+            "njia_arifa": u.get("njia_arifa"),
+            "outcome": u.get("outcome"),
+            "outcome_at": u.get("outcome_at"),
+            "is_verified": u.get("is_verified", False),
+            "profile_complete": u.get("profile_complete", False),
+            "miaka": (datetime.now(timezone.utc) - created).days // 365 if created else None,
+            "created_at": created,
+            "last_seen_at": u.get("last_seen_at"),
+        })
+    return {"total": total, "page": page, "limit": limit, "users": users}
+
+
+# ─── Contacts SMS Bulk (B8) ───────────────────────────────────────────────────
+
+class BulkContactsSmsRequest(BaseModel):
+    message: str = Field(..., min_length=5, max_length=460)
+    category: Optional[str] = None
+    cadre_code: Optional[str] = None
+    region_id: Optional[int] = None
+    outcome: Optional[str] = None
+    is_verified: Optional[bool] = None
+    dry_run: bool = False
+
+
+@router.post("/contacts/sms")
+async def send_contacts_sms(body: BulkContactsSmsRequest, admin=Depends(current_admin)):
+    """Tuma SMS kwa watumiaji waliochaguliwa (na filters). dry_run=true → hesabu tu."""
+    from ...services.sms import send_bulk_sms
+    db = get_db()
+    filt: dict = {"status": "active", "is_admin": {"$ne": True}}
+    if body.category:
+        filt["category"] = body.category
+    if body.cadre_code:
+        filt["cadre_code"] = body.cadre_code
+    if body.region_id is not None:
+        filt["current_station.region_id"] = body.region_id
+    if body.outcome:
+        filt["outcome"] = body.outcome
+    if body.is_verified is not None:
+        filt["is_verified"] = body.is_verified
+    phones = []
+    async for u in db.users.find(filt, {"phone_primary": 1}):
+        if u.get("phone_primary"):
+            phones.append(u["phone_primary"])
+    if body.dry_run:
+        return {"ok": True, "dry_run": True, "count": len(phones)}
+    if not phones:
+        return {"ok": True, "sent": 0}
+    sent = await asyncio.get_event_loop().run_in_executor(None, send_bulk_sms, phones, body.message)
+    return {"ok": True, "total": len(phones), "sent": sent}

@@ -77,8 +77,15 @@ def _recompute_matches(user_id: str, client: mqtt.Client) -> int:
     user = db.users.find_one({"_id": ObjectId(user_id)})
     if not user:
         return 0
-    # Drop stale matches first so a cadre/category/station change never leaves
-    # obsolete pairs behind.
+    # Remember which pairs already existed before we wipe them (for SMS dedup)
+    existing_pairs: set[tuple[str, str]] = set()
+    for m in db.matches.find(
+        {"$or": [{"user_a_id": user_id}, {"user_b_id": user_id}]},
+        {"user_a_id": 1, "user_b_id": 1},
+    ):
+        existing_pairs.add(tuple(sorted([m["user_a_id"], m["user_b_id"]])))  # type: ignore[arg-type]
+
+    # Drop stale matches so a cadre/category/station change never leaves obsolete pairs
     db.matches.delete_many({"$or": [{"user_a_id": user_id}, {"user_b_id": user_id}]})
     q = {"_id": {"$ne": user["_id"]}, "category": user["category"], "cadre_code": user["cadre_code"], "status": "active"}
     now = datetime.now(timezone.utc)
@@ -94,12 +101,14 @@ def _recompute_matches(user_id: str, client: mqtt.Client) -> int:
             upsert=True,
         )
         saved += 1
+        is_new = pair not in existing_pairs  # True only on first-time match
         client.publish(TOPIC_MATCH_FOUND, json.dumps({
             "event": "match.found",
             "user_a_id": pair[0], "user_b_id": pair[1],
             "score": score, "occurred_at": now.isoformat(),
+            "is_new": is_new,
         }), qos=1)
-    logger.info(f"recomputed matches for {user_id}: {saved}")
+    logger.info(f"recomputed matches for {user_id}: {saved} (new pairs)")
     return saved
 
 
@@ -312,8 +321,8 @@ def _generate_notifications(msg, client: mqtt.Client) -> None:
         if b_id and a:
             notify([a_id], "match.found", f"{a['full_name']}, mtu mpya wa kubadilishana nawe ",
                    f"{b['full_name']} — score {score}%", {"user_id": b_id, "score": payload.get("score")})
-        # Match SMS — tuma kwa wote wawili kwa SMS ya kawaida (hakuna WhatsApp)
-        if sms_enabled() and a and b:
+        # Match SMS — tuma kwa wote wawili (match mpya tu — sio duplicate)
+        if sms_enabled() and a and b and payload.get("is_new", True):
             try:
                 online_ids = set(manager.online_users())
                 a_name = a.get("full_name", "?")

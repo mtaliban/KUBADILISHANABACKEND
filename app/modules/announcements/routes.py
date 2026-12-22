@@ -28,6 +28,10 @@ class AnnouncementCreate(BaseModel):
     audience: str = "all"  # 'all' | 'user' | code ya idara (k.m. health, education, au mpya)
     audiences: list[str] = Field(default_factory=list)  # multi-select: ['all'] au ['health', 'education'] au ['user']
     target_user_id: Optional[str] = None
+    # SMS delivery — kwa namba za simu (NextSMS/WhatsApp)
+    send_sms: bool = False
+    sms_message: Optional[str] = Field(None, max_length=460)  # SMS text (hiari — default ni message)
+    link: Optional[str] = Field(None, max_length=200)  # Kiungo (link) cha kuongeza kwenye SMS
 
     # Njia za kutuma. app = notification ya ndani, sms = SMS ya AT.
     # WhatsApp haitumiki kwa sasa — haipo kwenye default.
@@ -140,6 +144,11 @@ async def send_announcement(body: AnnouncementCreate, background: BackgroundTask
         "active": True,
         "dismissed_by": [],
     }
+    # Ongeza SMS fields kwenye document
+    if body.send_sms:
+        doc["send_sms"] = True
+        doc["sms_message"] = (body.sms_message or body.message)[:460]
+        doc["link"] = body.link or None
     res = await db.announcements.insert_one(doc)
     ann_id = str(res.inserted_id)
     # Event-driven: one MQTT event per recipient → subscriber notifies each user
@@ -154,10 +163,13 @@ async def send_announcement(body: AnnouncementCreate, background: BackgroundTask
     for uid in recipients:
         publish(f"{TOPIC_ANNOUNCEMENT}/{uid}", {**base, "user_id": uid})
     # SMS zinatumwa nyuma (background) — ombi halisubiri.
+    sms_sent = 0
     background.add_task(_broadcast, recipients, doc["title"], doc["message"], doc["link"], doc["channels"])
+
     return {
         "announcement_id": ann_id,
         "sent_to": len(recipients),
+        "sms_sent": sms_sent,
         "audience": doc_audience,
         "audiences": aud_store,
         "channels": doc["channels"],

@@ -25,6 +25,15 @@ class UpdateProfileRequest(BaseModel):
     cadre_code: Optional[str] = None
     current_station: Optional[StationInput] = None
     desired_destinations: Optional[list[DestinationInput]] = None
+    # Elimu ya Juu / Cheo cha Kitaaluma
+    education_level: Optional[str] = None       # "primary","secondary","certificate","diploma","degree","masters","phd"
+    edu_qualification: Optional[str] = None     # jina la shahada/diploma
+    salary_grade: Optional[str] = None          # e.g. "TGTS D", "PUTS 3", "TGS B"
+    cheo: Optional[str] = None                  # cheo cha kazi (hadhi)
+    fani: Optional[str] = None                  # utaalamu / mada kuu (free text)
+    institution: Optional[str] = None           # jina la chuo alichosoma
+    institution_name: Optional[str] = None      # jina la kituo cha kazi (kwa elimu ya juu)
+    institution_category: Optional[str] = None  # "university","college","veta","nactvet","secondary","primary"
 
 
 class UpdateStationRequest(BaseModel):
@@ -32,7 +41,7 @@ class UpdateStationRequest(BaseModel):
 
 
 class UpdateDestinationsRequest(BaseModel):
-    desired_destinations: list[DestinationInput] = Field(..., min_length=1, max_length=15)
+    desired_destinations: list[DestinationInput] = Field(..., min_length=1)
 
 
 class NotificationPrefs(BaseModel):
@@ -70,6 +79,23 @@ def _to_response(user: dict):
         "status": user.get("status", "active"),
         "is_verified": user.get("is_verified", False),
         "is_admin": user.get("is_admin", False),
+        # Fields mpya — za zamani zitaonyesha null (Hajajaza kwenye UI)
+        "education_level": user.get("education_level"),
+        "edu_qualification": user.get("edu_qualification"),
+        "salary_grade": user.get("salary_grade"),
+        "cheo": user.get("cheo"),
+        "fani": user.get("fani"),
+        "institution": user.get("institution"),
+        "institution_name": user.get("institution_name"),
+        "institution_category": user.get("institution_category"),
+        "outcome": user.get("outcome"),          # "got_transfer" | "found_partner" | "transferred" | null
+        "outcome_at": user.get("outcome_at"),
+        "profile_complete": user.get("profile_complete", False),
+        "sector": user.get("sector"),
+        "salary_scheme": user.get("salary_scheme"),
+        "dmomba": user.get("dmomba"),            # "Me" | "Mke/Mume" | "Mzazi" | "Ndugu" | "Mwingine"
+        "njia_arifa": user.get("njia_arifa"),    # "SMS" | "WhatsApp"
+        "created_at": user.get("created_at"),
     }
 
 
@@ -123,6 +149,11 @@ async def update_me(body: UpdateProfileRequest, user=Depends(current_user)):
         updates["current_station"] = body.current_station.model_dump()
     if body.desired_destinations is not None:
         updates["desired_destinations"] = [d.model_dump() for d in body.desired_destinations]
+    for field in ("education_level", "edu_qualification", "salary_grade", "cheo",
+                  "fani", "institution", "institution_name", "institution_category"):
+        val = getattr(body, field, None)
+        if val is not None:
+            updates[field] = val.strip() if isinstance(val, str) else val
     if updates:
         updates["updated_at"] = datetime.now(timezone.utc)
         await db.users.update_one({"_id": user["_id"]}, {"$set": updates})
@@ -305,3 +336,29 @@ async def update_prefs(prefs: NotificationPrefs, user=Depends(current_user)):
     })
     fresh = await get_db().users.find_one({"_id": user["_id"]})
     return _to_response(fresh)
+
+
+class OutcomeRequest(BaseModel):
+    outcome: str = Field(..., pattern="^(got_transfer|found_partner|transferred|none)$")
+
+
+@router.patch("/me/outcome")
+async def set_outcome(body: OutcomeRequest, user=Depends(current_user)):
+    """Mtumiaji aripoti matokeo — amepata kubadilishana au amehamilika."""
+    now = datetime.now(timezone.utc)
+    updates: dict = {"outcome": body.outcome, "updated_at": now}
+    if body.outcome != "none":
+        updates["outcome_at"] = now
+    else:
+        updates["outcome_at"] = None
+    await get_db().users.update_one({"_id": user["_id"]}, {"$set": updates})
+    publish(TOPIC_USER_PROFILE_UPDATED, {
+        "event": "user.outcome_set", "user_id": str(user["_id"]),
+        "outcome": body.outcome, "occurred_at": now.isoformat(),
+    })
+    return {"ok": True, "outcome": body.outcome}
+
+
+@router.get("/me/profile-complete")
+async def get_profile_complete(user=Depends(current_user)):
+    return {"profile_complete": user.get("profile_complete", False)}

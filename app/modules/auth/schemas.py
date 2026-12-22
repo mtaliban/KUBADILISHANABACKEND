@@ -48,8 +48,17 @@ class RegisterRequest(BaseModel):
     subjects: list[str] = Field(default_factory=list)
     years_of_service: Optional[int] = Field(None, ge=1, le=30, description='Miaka ya kazi — 1, 2, 3+ (3+ ina 3)')
     current_station: StationInput
-    desired_destinations: list[DestinationInput] = Field(..., min_length=1, max_length=15)
+    desired_destinations: list[DestinationInput] = Field(..., min_length=1)
     custom_facilities: Optional[list[CustomFacilityInput]] = Field(None, description='Vituo vilivyoandikwa na mtumiaji (custom)')
+    # Fields za elimu ya juu / ngazi ya mshahara
+    salary_grade: Optional[str] = None
+    institution_name: Optional[str] = None
+    fani: Optional[str] = None
+    cheo: Optional[str] = None
+    education_level: Optional[str] = None
+    # Taarifa za ziada
+    dmomba: Optional[str] = None      # "Me" | "Mke/Mume" | "Mzazi" | ...
+    njia_arifa: Optional[str] = None  # "SMS" | "WhatsApp"
 
     @field_validator("subjects")
     @classmethod

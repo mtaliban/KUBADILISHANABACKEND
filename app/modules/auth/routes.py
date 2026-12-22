@@ -140,14 +140,20 @@ async def register(body: RegisterRequest):
             raise HTTPException(422, "Idara hii ina kada — chagua kada yako")
 
     cadre_display = cadre["display_name"] if cadre else ""
+    # Sector + salary_scheme kutoka kada (kwa matching na kadi za board)
+    cadre_sector = cadre.get("sector") if cadre else None
+    cadre_salary_scheme = cadre.get("salary_scheme") if cadre else None
 
     now = datetime.now(timezone.utc)
-    doc = {        "full_name": body.full_name.strip(), "phone_primary": phone, "phone_alt": phone_alt,
+    doc = {
+        "full_name": body.full_name.strip(), "phone_primary": phone, "phone_alt": phone_alt,
         "phone_whatsapp": phone_whatsapp,
         "password_hash": hash_password(body.password) if body.password else None,
         "category": body.category, "cadre_code": body.cadre_code,
         "cadre_display": cadre_display, "subjects": body.subjects,
         "employment_sector": body.employment_sector,
+        "sector": cadre_sector,
+        "salary_scheme": cadre_salary_scheme,
         "years_of_service": body.years_of_service,
         "current_station": body.current_station.model_dump(),
         "desired_destinations": [d.model_dump() for d in body.desired_destinations],
@@ -155,6 +161,15 @@ async def register(body: RegisterRequest):
         "notification_prefs": {"new_matches": True, "messages": True},
         "followed_regions": [],
         "created_at": now, "updated_at": now, "last_seen_at": now,
+        # Fields za elimu ya juu / ngazi (hiari — zinaweza kuwa null)
+        "salary_grade": body.salary_grade or None,
+        "institution_name": body.institution_name or None,
+        "fani": body.fani or None,
+        "cheo": body.cheo or None,
+        "education_level": body.education_level or None,
+        "dmomba": body.dmomba or None,
+        "njia_arifa": body.njia_arifa or None,
+        "profile_complete": False,
     }
     try:
         result = await db.users.insert_one(doc)

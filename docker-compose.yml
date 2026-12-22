@@ -81,6 +81,10 @@ services:
       SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
       MAILERSEND_API_KEY: ${MAILERSEND_API_KEY:-}
       MAILERSEND_FROM: ${MAILERSEND_FROM:-}
+      # NextSMS — SMS notifications kwa watumiaji wakiwa offline.
+      # Pata token: nextsms.co.tz → Customer Profile → Customization → API Keys.
+      NEXTSMS_API_TOKEN: ${NEXTSMS_API_TOKEN:-}
+      NEXTSMS_SENDER_ID: ${NEXTSMS_SENDER_ID:-}
     volumes:
       - ./csv_output:/app/csv_output
     depends_on: [mongodb, mosquitto, redis]
