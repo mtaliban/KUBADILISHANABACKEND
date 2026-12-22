@@ -59,7 +59,7 @@ CADRES = [
     {"code": "TEACHER_PRIMARY",   "category": "education", "display_name": "Mwalimu wa Elimu ya Msingi",              "requires_subjects": False, "level": "Primary",   "sector": "tamisemi", "salary_scheme": "TGTS"},
     {"code": "TEACHER_SECONDARY", "category": "education", "display_name": "Mwalimu wa Elimu ya Sekondari",           "requires_subjects": True,  "level": "Secondary", "sector": "tamisemi", "salary_scheme": "TGTS"},
     {"code": "TEACHER_SPECIAL",   "category": "education", "display_name": "Mwalimu wa Elimu ya Pekee (Special Needs)","requires_subjects": False, "level": "Primary",   "sector": "tamisemi", "salary_scheme": "TGTS"},
-    {"code": "LAB_TECH_SCHOOL",   "category": "education", "display_name": "Lab Technician (Shule ya Sekondari)",      "requires_subjects": False, "level": "Secondary", "sector": "tamisemi", "salary_scheme": "TGTS"},
+    {"code": "LAB_TECH_SCHOOL",   "category": "education", "display_name": "Lab Technician (Shule ya Sekondari)",      "requires_subjects": False, "level": "Secondary", "sector": "tamisemi", "salary_scheme": "TGS"},
 
     # Elimu ya Juu — Chuo Kikuu (TCU / PUTS)
     {"code": "PUTS_1", "category": "education", "display_name": "Tutorial Assistant",        "requires_subjects": False, "level": "University", "sector": "tcu",     "salary_scheme": "PUTS"},
@@ -140,6 +140,33 @@ SUBJECTS = [
     {"code": "AGRIC", "name": "Agriculture", "level": "Secondary"},
 ]
 
+# PUTS cadre display_names keyed by grade number, for rich labels
+_PUTS_LABELS = {
+    1: "Tutorial Assistant",
+    2: "Assistant Lecturer",
+    3: "Lecturer",
+    4: "Senior Lecturer",
+    5: "Associate Professor",
+    6: "Professor",
+}
+
+SALARY_GRADES = (
+    # TGTS — A..D
+    [{"scheme": "TGTS", "code": f"TGTS {g}", "label": f"TGTS {g}"} for g in ["A", "B", "C", "D"]]
+    # TGHS — A..J
+    + [{"scheme": "TGHS", "code": f"TGHS {g}", "label": f"TGHS {g}"} for g in ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]]
+    # TGS — A..P
+    + [{"scheme": "TGS", "code": f"TGS {g}", "label": f"TGS {g}"} for g in ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]]
+    # PUTS — 1..6, with display_name label
+    + [{"scheme": "PUTS", "code": f"PUTS {n}", "label": f"PUTS {n} — {_PUTS_LABELS[n]}"} for n in range(1, 7)]
+    # PHTS — 1..3, code as label
+    + [{"scheme": "PHTS", "code": f"PHTS {n}", "label": f"PHTS {n}"} for n in range(1, 4)]
+    # PTSS — 1..2, code as label
+    + [{"scheme": "PTSS", "code": f"PTSS {n}", "label": f"PTSS {n}"} for n in range(1, 3)]
+    # VTS — 2..8, code as label
+    + [{"scheme": "VTS", "code": f"VTS {n}", "label": f"VTS {n}"} for n in range(2, 9)]
+)
+
 
 def main():
     client = MongoClient(MONGO_URI)
@@ -178,8 +205,12 @@ def main():
     db.subjects.delete_many({})
     db.subjects.insert_many(SUBJECTS)
 
+    print(f"Loading {len(SALARY_GRADES)} salary grades...")
+    db.salary_grades.delete_many({})
+    db.salary_grades.insert_many(SALARY_GRADES)
+
     print("\nDone. Counts:")
-    for coll in ["regions", "districts", "schools", "health_facilities", "cadres", "subjects"]:
+    for coll in ["regions", "districts", "schools", "health_facilities", "cadres", "subjects", "salary_grades"]:
         print(f"  {coll}: {db[coll].count_documents({})}")
 
 
