@@ -9,6 +9,7 @@ from .db import get_db
 logger = logging.getLogger(__name__)
 
 _PUTS_LABELS = {1:"Tutorial Assistant",2:"Assistant Lecturer",3:"Lecturer",4:"Senior Lecturer",5:"Associate Professor",6:"Professor"}
+_PHTS_LABELS = {1:"Tutorial Assistant",2:"Assistant Lecturer",3:"Lecturer",4:"Senior Lecturer",5:"Associate Professor",6:"Professor"}
 
 SEED_CADRES = [
     # Afya
@@ -33,29 +34,42 @@ SEED_CADRES = [
     {"code":"TEACHER_SECONDARY", "category":"education","display_name":"Mwalimu wa Elimu ya Sekondari",            "requires_subjects":True, "level":"Secondary", "sector":"tamisemi","salary_scheme":"TGTS"},
     {"code":"TEACHER_SPECIAL",   "category":"education","display_name":"Mwalimu wa Elimu ya Pekee (Special Needs)","requires_subjects":False,"level":"Primary",   "sector":"tamisemi","salary_scheme":"TGTS"},
     {"code":"LAB_TECH_SCHOOL",   "category":"education","display_name":"Lab Technician (Shule ya Sekondari)",       "requires_subjects":False,"level":"Secondary", "sector":"tamisemi","salary_scheme":"TGS"},
-    # TCU
-    {"code":"PUTS_1","category":"tcu","display_name":"Tutorial Assistant",  "requires_subjects":False,"sector":"tcu","salary_scheme":"PUTS"},
-    {"code":"PUTS_2","category":"tcu","display_name":"Assistant Lecturer",  "requires_subjects":False,"sector":"tcu","salary_scheme":"PUTS"},
-    {"code":"PUTS_3","category":"tcu","display_name":"Lecturer",            "requires_subjects":False,"sector":"tcu","salary_scheme":"PUTS"},
-    {"code":"PUTS_4","category":"tcu","display_name":"Senior Lecturer",     "requires_subjects":False,"sector":"tcu","salary_scheme":"PUTS"},
-    {"code":"PUTS_5","category":"tcu","display_name":"Associate Professor", "requires_subjects":False,"sector":"tcu","salary_scheme":"PUTS"},
-    {"code":"PUTS_6","category":"tcu","display_name":"Professor",           "requires_subjects":False,"sector":"tcu","salary_scheme":"PUTS"},
-    # NACTVET
-    {"code":"PHTS_1",    "category":"nactvet","display_name":"Higher Technical Teacher I",              "requires_subjects":False,"sector":"nactvet","salary_scheme":"PHTS"},
-    {"code":"PHTS_2",    "category":"nactvet","display_name":"Higher Technical Teacher II",             "requires_subjects":False,"sector":"nactvet","salary_scheme":"PHTS"},
-    {"code":"PHTS_3",    "category":"nactvet","display_name":"Senior Higher Technical Teacher",         "requires_subjects":False,"sector":"nactvet","salary_scheme":"PHTS"},
-    {"code":"TGTS_TTC_A","category":"nactvet","display_name":"Grade A Teacher (TTC)",                   "requires_subjects":False,"sector":"nactvet","salary_scheme":"TGTS"},
-    {"code":"TGTS_TTC_B","category":"nactvet","display_name":"Grade B Teacher (TTC)",                   "requires_subjects":False,"sector":"nactvet","salary_scheme":"TGTS"},
-    {"code":"PTSS_1",    "category":"nactvet","display_name":"Principal Technical Officer I (NACTVET)", "requires_subjects":False,"sector":"nactvet","salary_scheme":"PTSS"},
-    {"code":"PTSS_2",    "category":"nactvet","display_name":"Principal Technical Officer II (NACTVET)","requires_subjects":False,"sector":"nactvet","salary_scheme":"PTSS"},
-    # VETA
-    {"code":"VTS_2","category":"veta","display_name":"Vocational Teacher II",           "requires_subjects":False,"sector":"veta","salary_scheme":"VTS"},
-    {"code":"VTS_3","category":"veta","display_name":"Vocational Teacher III",          "requires_subjects":False,"sector":"veta","salary_scheme":"VTS"},
-    {"code":"VTS_4","category":"veta","display_name":"Senior Vocational Teacher I",     "requires_subjects":False,"sector":"veta","salary_scheme":"VTS"},
-    {"code":"VTS_5","category":"veta","display_name":"Senior Vocational Teacher II",    "requires_subjects":False,"sector":"veta","salary_scheme":"VTS"},
-    {"code":"VTS_6","category":"veta","display_name":"Principal Vocational Teacher I",  "requires_subjects":False,"sector":"veta","salary_scheme":"VTS"},
-    {"code":"VTS_7","category":"veta","display_name":"Principal Vocational Teacher II", "requires_subjects":False,"sector":"veta","salary_scheme":"VTS"},
-    {"code":"VTS_8","category":"veta","display_name":"Chief Vocational Teacher",        "requires_subjects":False,"sector":"veta","salary_scheme":"VTS"},
+    # TCU — PUTS 1-6, cheo 1:1 na ngazi
+    {"code":"PUTS_1","category":"tcu","display_name":"Tutorial Assistant",  "requires_subjects":False,"sector":"tcu","salary_scheme":"PUTS","salary_grade":"PUTS 1"},
+    {"code":"PUTS_2","category":"tcu","display_name":"Assistant Lecturer",  "requires_subjects":False,"sector":"tcu","salary_scheme":"PUTS","salary_grade":"PUTS 2"},
+    {"code":"PUTS_3","category":"tcu","display_name":"Lecturer",            "requires_subjects":False,"sector":"tcu","salary_scheme":"PUTS","salary_grade":"PUTS 3"},
+    {"code":"PUTS_4","category":"tcu","display_name":"Senior Lecturer",     "requires_subjects":False,"sector":"tcu","salary_scheme":"PUTS","salary_grade":"PUTS 4"},
+    {"code":"PUTS_5","category":"tcu","display_name":"Associate Professor", "requires_subjects":False,"sector":"tcu","salary_scheme":"PUTS","salary_grade":"PUTS 5"},
+    {"code":"PUTS_6","category":"tcu","display_name":"Professor",           "requires_subjects":False,"sector":"tcu","salary_scheme":"PUTS","salary_grade":"PUTS 6"},
+    # NACTVET — Higher Technical (DIT/CBE/IFM/TIA/ATC/VITI/SIDO) — PHTS 1-6
+    {"code":"PHTS_1","category":"nactvet","display_name":"Tutorial Assistant",  "nactvet_category":"higher_technical","requires_subjects":False,"sector":"nactvet","salary_scheme":"PHTS","salary_grade":"PHTS 1"},
+    {"code":"PHTS_2","category":"nactvet","display_name":"Assistant Lecturer",  "nactvet_category":"higher_technical","requires_subjects":False,"sector":"nactvet","salary_scheme":"PHTS","salary_grade":"PHTS 2"},
+    {"code":"PHTS_3","category":"nactvet","display_name":"Lecturer",            "nactvet_category":"higher_technical","requires_subjects":False,"sector":"nactvet","salary_scheme":"PHTS","salary_grade":"PHTS 3"},
+    {"code":"PHTS_4","category":"nactvet","display_name":"Senior Lecturer",     "nactvet_category":"higher_technical","requires_subjects":False,"sector":"nactvet","salary_scheme":"PHTS","salary_grade":"PHTS 4"},
+    {"code":"PHTS_5","category":"nactvet","display_name":"Associate Professor", "nactvet_category":"higher_technical","requires_subjects":False,"sector":"nactvet","salary_scheme":"PHTS","salary_grade":"PHTS 5"},
+    {"code":"PHTS_6","category":"nactvet","display_name":"Professor",           "nactvet_category":"higher_technical","requires_subjects":False,"sector":"nactvet","salary_scheme":"PHTS","salary_grade":"PHTS 6"},
+    # NACTVET — TTC (Vyuo vya Ualimu) — TGTS D-G
+    {"code":"NCA_TTC_D","category":"nactvet","display_name":"Tutor II (Daraja II)","nactvet_category":"ttc","requires_subjects":False,"sector":"nactvet","salary_scheme":"TGTS","salary_grade":"TGTS D"},
+    {"code":"NCA_TTC_E","category":"nactvet","display_name":"Tutor I (Daraja I)", "nactvet_category":"ttc","requires_subjects":False,"sector":"nactvet","salary_scheme":"TGTS","salary_grade":"TGTS E"},
+    {"code":"NCA_TTC_F","category":"nactvet","display_name":"Senior Tutor",       "nactvet_category":"ttc","requires_subjects":False,"sector":"nactvet","salary_scheme":"TGTS","salary_grade":"TGTS F"},
+    {"code":"NCA_TTC_G","category":"nactvet","display_name":"Principal Tutor",    "nactvet_category":"ttc","requires_subjects":False,"sector":"nactvet","salary_scheme":"TGTS","salary_grade":"TGTS G"},
+    # NACTVET — Health/Agriculture (MUHAS_INST/MATI/LITI/TENGERU) — PTSS 3-7
+    {"code":"PTSS_3","category":"nactvet","display_name":"Tutor II",           "nactvet_category":"health_agric","requires_subjects":False,"sector":"nactvet","salary_scheme":"PTSS","salary_grade":"PTSS 3"},
+    {"code":"PTSS_4","category":"nactvet","display_name":"Tutor I",            "nactvet_category":"health_agric","requires_subjects":False,"sector":"nactvet","salary_scheme":"PTSS","salary_grade":"PTSS 4"},
+    {"code":"PTSS_5","category":"nactvet","display_name":"Senior Tutor",       "nactvet_category":"health_agric","requires_subjects":False,"sector":"nactvet","salary_scheme":"PTSS","salary_grade":"PTSS 5"},
+    {"code":"PTSS_6","category":"nactvet","display_name":"Principal Tutor II", "nactvet_category":"health_agric","requires_subjects":False,"sector":"nactvet","salary_scheme":"PTSS","salary_grade":"PTSS 6"},
+    {"code":"PTSS_7","category":"nactvet","display_name":"Principal Tutor I",  "nactvet_category":"health_agric","requires_subjects":False,"sector":"nactvet","salary_scheme":"PTSS","salary_grade":"PTSS 7"},
+    # NACTVET — Misc (PTSS 1-2 — lower grades, non-academic / auxiliary)
+    {"code":"PTSS_1","category":"nactvet","display_name":"Instructor Grade I",  "nactvet_category":"other","requires_subjects":False,"sector":"nactvet","salary_scheme":"PTSS","salary_grade":"PTSS 1"},
+    {"code":"PTSS_2","category":"nactvet","display_name":"Instructor Grade II", "nactvet_category":"other","requires_subjects":False,"sector":"nactvet","salary_scheme":"PTSS","salary_grade":"PTSS 2"},
+    # VETA — VTS 2-8
+    {"code":"VTS_2","category":"veta","display_name":"Assistant Vocational Teacher II","requires_subjects":False,"sector":"veta","salary_scheme":"VTS","salary_grade":"VTS 2"},
+    {"code":"VTS_3","category":"veta","display_name":"Assistant Vocational Teacher I", "requires_subjects":False,"sector":"veta","salary_scheme":"VTS","salary_grade":"VTS 3"},
+    {"code":"VTS_4","category":"veta","display_name":"Vocational Teacher II",          "requires_subjects":False,"sector":"veta","salary_scheme":"VTS","salary_grade":"VTS 4"},
+    {"code":"VTS_5","category":"veta","display_name":"Vocational Teacher I",           "requires_subjects":False,"sector":"veta","salary_scheme":"VTS","salary_grade":"VTS 5"},
+    {"code":"VTS_6","category":"veta","display_name":"Senior Vocational Teacher",      "requires_subjects":False,"sector":"veta","salary_scheme":"VTS","salary_grade":"VTS 6"},
+    {"code":"VTS_7","category":"veta","display_name":"Principal Vocational Teacher II","requires_subjects":False,"sector":"veta","salary_scheme":"VTS","salary_grade":"VTS 7"},
+    {"code":"VTS_8","category":"veta","display_name":"Principal Vocational Teacher I", "requires_subjects":False,"sector":"veta","salary_scheme":"VTS","salary_grade":"VTS 8"},
     # Watumishi wa Umma
     {"code":"VEO",         "category":"watumishi_wa_umma","display_name":"Village Executive Officer (VEO)",     "requires_subjects":False,"sector":"tamisemi","salary_scheme":"TGS"},
     {"code":"MEO",         "category":"watumishi_wa_umma","display_name":"Mtaa Executive Officer (MEO)",        "requires_subjects":False,"sector":"tamisemi","salary_scheme":"TGS"},
@@ -81,15 +95,13 @@ SEED_CADRES = [
     {"code":"DAKTARI_MIFUGO", "category":"kilimo","display_name":"Daktari wa Mifugo (BVM+)",  "requires_subjects":False,"sector":"all","salary_scheme":"TGS"},
 ]
 
-_PUTS_LABELS = {1:"Tutorial Assistant",2:"Assistant Lecturer",3:"Lecturer",4:"Senior Lecturer",5:"Associate Professor",6:"Professor"}
-
 SEED_GRADES = (
     [{"scheme":"TGTS","code":f"TGTS {g}","label":f"TGTS {g}"} for g in ["A","B","C","D","E","F","G","H"]]
     + [{"scheme":"TGHS","code":f"TGHS {g}","label":f"TGHS {g}"} for g in ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P"]]
     + [{"scheme":"TGS", "code":f"TGS {g}", "label":f"TGS {g}"}  for g in ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P"]]
     + [{"scheme":"PUTS","code":f"PUTS {n}","label":f"PUTS {n} — {_PUTS_LABELS[n]}"} for n in range(1,7)]
-    + [{"scheme":"PHTS","code":f"PHTS {n}","label":f"PHTS {n}"} for n in range(1,4)]
-    + [{"scheme":"PTSS","code":f"PTSS {n}","label":f"PTSS {n}"} for n in range(1,3)]
+    + [{"scheme":"PHTS","code":f"PHTS {n}","label":f"PHTS {n} — {_PHTS_LABELS[n]}"} for n in range(1,7)]
+    + [{"scheme":"PTSS","code":f"PTSS {n}","label":f"PTSS {n}"} for n in range(1,8)]
     + [{"scheme":"VTS", "code":f"VTS {n}", "label":f"VTS {n}"}  for n in range(2,9)]
 )
 
@@ -258,6 +270,45 @@ async def run_startup_seed() -> None:
             r = await db.cadres.update_many({"category":old},{"$set":{"category":new}})
             if r.modified_count:
                 logger.info(f"startup_seed: migrated {r.modified_count} cadres '{old}' → '{new}'")
+
+        # 1b. Fix NACTVET cadre display names (old data had wrong names for PHTS 1-3)
+        nactvet_fixes = [
+            ("PHTS_1", {"display_name":"Tutorial Assistant",  "nactvet_category":"higher_technical","salary_grade":"PHTS 1"}),
+            ("PHTS_2", {"display_name":"Assistant Lecturer",  "nactvet_category":"higher_technical","salary_grade":"PHTS 2"}),
+            ("PHTS_3", {"display_name":"Lecturer",            "nactvet_category":"higher_technical","salary_grade":"PHTS 3"}),
+            ("PTSS_1", {"display_name":"Instructor Grade I",  "nactvet_category":"other",           "salary_grade":"PTSS 1"}),
+            ("PTSS_2", {"display_name":"Instructor Grade II", "nactvet_category":"other",           "salary_grade":"PTSS 2"}),
+        ]
+        for code, fields in nactvet_fixes:
+            await db.cadres.update_one({"code": code}, {"$set": fields})
+
+        # 1c. Remove old TTC cadres with wrong codes (replaced by NCA_TTC_D/E/F/G)
+        r = await db.cadres.delete_many({"code": {"$in": ["TGTS_TTC_A", "TGTS_TTC_B"]}})
+        if r.deleted_count:
+            logger.info(f"startup_seed: removed {r.deleted_count} old TTC cadres")
+
+        # 1d. Update VETA cadre display names + add salary_grade
+        veta_fixes = [
+            ("VTS_2", "Assistant Vocational Teacher II"),
+            ("VTS_3", "Assistant Vocational Teacher I"),
+            ("VTS_4", "Vocational Teacher II"),
+            ("VTS_5", "Vocational Teacher I"),
+            ("VTS_6", "Senior Vocational Teacher"),
+            ("VTS_7", "Principal Vocational Teacher II"),
+            ("VTS_8", "Principal Vocational Teacher I"),
+        ]
+        for code, name in veta_fixes:
+            grade = f"VTS {code.split('_')[1]}"
+            await db.cadres.update_one({"code": code}, {"$set": {"display_name": name, "salary_grade": grade}})
+
+        # 1e. Add salary_grade to TCU cadres
+        for n in range(1, 7):
+            await db.cadres.update_one({"code": f"PUTS_{n}"}, {"$set": {"salary_grade": f"PUTS {n}"}})
+
+        # 1f. Update PHTS grade labels in salary_grades collection
+        for n in range(1, 4):
+            lbl = f"PHTS {n} — {_PHTS_LABELS[n]}"
+            await db.salary_grades.update_one({"code": f"PHTS {n}"}, {"$set": {"label": lbl}})
 
         # 2. Upsert cadres (by code — haifuti za admin)
         for c in SEED_CADRES:

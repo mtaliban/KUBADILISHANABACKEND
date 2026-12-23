@@ -174,12 +174,11 @@ async def _normalize_cadre_categories() -> int:
 async def list_cadres(
     category: Optional[str] = Query(None),
     sector: Optional[Literal["wizara_afya", "tamisemi"]] = Query(None),
+    nactvet_category: Optional[str] = Query(None),
 ):
     """Cadres — zinaload kutoka DB first time, kisha kutoka cache.
     `sector` inatumika kwa afya tu: wizara_afya vs tamisemi.
-    Kwa sasa zote zina kada sawa, lakini sector inahifadhiwa kwa matumizi ya baadaye."""
-    # Rekebisha makada ya zamani kwanza; zikirekebishwa, futa cache ya kada
-    # (inaweza kuwa imehifadhi orodha tupu kwa idara hiyo).
+    `nactvet_category` inatumika kwa NACTVET: higher_technical | ttc | health_agric | other."""
     if await _normalize_cadre_categories():
         try:
             from ...cache import get_redis
@@ -190,17 +189,18 @@ async def list_cadres(
                 await r.delete(*keys)
         except Exception:
             pass
-    key = f"cadres:{category or 'all'}:{sector or 'all'}"
+    key = f"cadres:{category or 'all'}:{sector or 'all'}:{nactvet_category or 'all'}"
     async def _load():
         q = {}
         if category:
             q["category"] = category
         if sector:
-            # sector-specific, "all" (shared), au records bila sector field (old data)
             q["$or"] = [
                 {"sector": {"$in": [sector, "all"]}},
                 {"sector": {"$exists": False}},
             ]
+        if nactvet_category:
+            q["nactvet_category"] = nactvet_category
         return [d async for d in get_db().cadres.find(q, {"_id": 0}).sort("display_name", 1)]
     return await cached(key, _load)
 
