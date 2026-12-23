@@ -279,11 +279,29 @@ async def run_startup_seed() -> None:
             "HRO": "Human Resources Officer (HRO)",
             "AO":  "Administrative Officer (AO)",
         }
+        cadres_modified = 0
         for code, name in umma_name_fixes.items():
-            await db.cadres.update_one(
-                {"code": code, "display_name": {"$not": {"$regex": "^" + name[:10]}}},
-                {"$set": {"display_name": name}}
+            r2 = await db.cadres.update_one(
+                {"code": code, "display_name": {"$ne": name}},
+                {"$set": {"display_name": name, "salary_scheme": "TGS"}}
             )
+            cadres_modified += r2.modified_count
+
+        # 1a3. Flush cadres cache baada ya fixes (ili API isirudishe majina ya zamani)
+        if cadres_modified:
+            try:
+                from .cache import get_redis
+                r_cache = get_redis()
+                cadre_keys = []
+                async for k in r_cache.scan_iter("cadres:*"):
+                    cadre_keys.append(k)
+                async for k in r_cache.scan_iter("admin:data:cadres*"):
+                    cadre_keys.append(k)
+                if cadre_keys:
+                    await r_cache.delete(*cadre_keys)
+                    logger.info(f"startup_seed: flushed {len(cadre_keys)} cadre cache keys after name fixes")
+            except Exception as e:
+                logger.warning(f"startup_seed: cadre cache flush imefeli — {e}")
 
         # 1b. Fix NACTVET cadre display names (old data had wrong names for PHTS 1-3)
         nactvet_fixes = [
