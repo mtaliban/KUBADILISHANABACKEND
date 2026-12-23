@@ -33,12 +33,15 @@ TOPIC_PAYMENT_REPLY = "kv/payment/reply"          # + "/{user_id}"
 TOPIC_ANNOUNCEMENT = "kv/announcement"  # + "/{recipient_user_id}"
 
 # Reference data management (admin CRUD — idara/masomo/kada/mikoa/wilaya/vituo)
-TOPIC_DATA_DEPARTMENTS_CHANGED = "kv/data/departments_changed"
-TOPIC_DATA_SUBJECTS_CHANGED = "kv/data/subjects_changed"
-TOPIC_DATA_CADRES_CHANGED = "kv/data/cadres_changed"
-TOPIC_DATA_REGIONS_CHANGED = "kv/data/regions_changed"
-TOPIC_DATA_DISTRICTS_CHANGED = "kv/data/districts_changed"
-TOPIC_DATA_FACILITIES_CHANGED = "kv/data/facilities_changed"
+TOPIC_DATA_DEPARTMENTS_CHANGED    = "kv/data/departments_changed"
+TOPIC_DATA_SUBJECTS_CHANGED       = "kv/data/subjects_changed"
+TOPIC_DATA_CADRES_CHANGED         = "kv/data/cadres_changed"
+TOPIC_DATA_REGIONS_CHANGED        = "kv/data/regions_changed"
+TOPIC_DATA_DISTRICTS_CHANGED      = "kv/data/districts_changed"
+TOPIC_DATA_FACILITIES_CHANGED     = "kv/data/facilities_changed"
+TOPIC_DATA_SALARY_GRADES_CHANGED  = "kv/data/salary_grades_changed"
+TOPIC_DATA_HIGHER_ED_CHANGED      = "kv/data/higher_ed_changed"
+TOPIC_DATA_VETA_TRADES_CHANGED    = "kv/data/veta_trades_changed"
 
 # Analytics
 TOPIC_PAGE_VIEWED = "kv/page/viewed"

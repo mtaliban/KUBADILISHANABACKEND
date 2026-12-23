@@ -23,7 +23,8 @@ from ...events.topics import (
     TOPIC_USER_ADMIN_CHANGED, TOPIC_PAGE_VIEWED, TOPIC_USER_PASSWORD_RESET_REQUESTED,
     TOPIC_DATA_DEPARTMENTS_CHANGED, TOPIC_DATA_SUBJECTS_CHANGED, TOPIC_DATA_CADRES_CHANGED,
     TOPIC_DATA_REGIONS_CHANGED, TOPIC_DATA_DISTRICTS_CHANGED,
-    TOPIC_DATA_FACILITIES_CHANGED,
+    TOPIC_DATA_FACILITIES_CHANGED, TOPIC_DATA_SALARY_GRADES_CHANGED,
+    TOPIC_DATA_HIGHER_ED_CHANGED, TOPIC_DATA_VETA_TRADES_CHANGED,
 )
 from ...security import current_admin, current_user, _is_valid_object_id, hash_password, normalize_phone, normalize_email
 from ...cache import get_redis
@@ -1858,7 +1859,7 @@ async def reports(_=Depends(current_admin), days: int = Query(30),
 # ─── Data management (reference data: mikoa/wilaya/masomo/kada) ───────────
 
 async def _bust_location_caches() -> None:
-    """Futa Redis cache za locations (regions/districts/cadres/subjects) —
+    """Futa Redis cache za locations (regions/districts/cadres/subjects/higher_ed/veta) —
     vinginevyo mabadiliko hayaonekani kwa watumiaji hadi cache itakapoisha."""
     try:
         r = get_redis()
@@ -1867,6 +1868,9 @@ async def _bust_location_caches() -> None:
         keys += [k async for k in r.scan_iter("subjects:*")]
         keys += [k async for k in r.scan_iter("admin:*")]
         keys += [k async for k in r.scan_iter("departments:*")]
+        keys += [k async for k in r.scan_iter("salary_grades:*")]
+        keys += [k async for k in r.scan_iter("higher_ed:*")]
+        keys += [k async for k in r.scan_iter("veta_trades:*")]
         if keys:
             await r.delete(*keys)
     except Exception:
@@ -2356,6 +2360,175 @@ async def data_facilities_delete(facility_id: str, admin=Depends(current_admin),
     await _bust_location_caches()
     await _publish_data_event(TOPIC_DATA_FACILITIES_CHANGED, "data.facility_deleted", "facility", "deleted", {"id": facility_id}, admin)
     return {"ok": True, "deleted": facility_id}
+
+
+# ─── Salary Grades CRUD ───────────────────────────────────────────────────
+
+class SalaryGradeIn(BaseModel):
+    code: str = Field(..., min_length=2, max_length=20)
+    scheme: str = Field(..., min_length=2, max_length=10)
+    label: str = Field(..., min_length=1, max_length=60)
+
+
+@router.get("/data/salary-grades")
+async def data_salary_grades(_=Depends(current_admin), scheme: Optional[str] = None):
+    cache_key = f"admin:data:salary_grades:{scheme or 'all'}"
+    cached_res = await _cache_get(cache_key)
+    if cached_res is not None:
+        return cached_res
+    q = {"scheme": scheme} if scheme else {}
+    result = [d async for d in get_db().salary_grades.find(q, {"_id": 0}).sort("code", 1)]
+    await _cache_set(cache_key, result, 300)
+    return result
+
+
+@router.post("/data/salary-grades")
+async def data_salary_grades_add(body: SalaryGradeIn, admin=Depends(current_admin)):
+    db = get_db()
+    if await db.salary_grades.find_one({"code": body.code}):
+        raise HTTPException(409, f"Ngazi '{body.code}' tayari ipo")
+    data = body.model_dump()
+    await db.salary_grades.insert_one(dict(data))
+    await _bust_location_caches()
+    await _publish_data_event(TOPIC_DATA_SALARY_GRADES_CHANGED, "data.salary_grade_added", "salary_grade", "added", data, admin)
+    return {"ok": True, "salary_grade": data}
+
+
+@router.patch("/data/salary-grades/{code}")
+async def data_salary_grades_update(code: str, body: SalaryGradeIn, admin=Depends(current_admin)):
+    r = await get_db().salary_grades.update_one({"code": code}, {"$set": body.model_dump()})
+    if not r.matched_count:
+        raise HTTPException(404, "Ngazi haipo")
+    await _bust_location_caches()
+    await _publish_data_event(TOPIC_DATA_SALARY_GRADES_CHANGED, "data.salary_grade_updated", "salary_grade", "updated", body.model_dump(), admin)
+    return {"ok": True}
+
+
+@router.delete("/data/salary-grades/{code}")
+async def data_salary_grades_delete(code: str, admin=Depends(current_admin)):
+    r = await get_db().salary_grades.delete_one({"code": code})
+    if not r.deleted_count:
+        raise HTTPException(404, "Ngazi haipo")
+    await _bust_location_caches()
+    await _publish_data_event(TOPIC_DATA_SALARY_GRADES_CHANGED, "data.salary_grade_deleted", "salary_grade", "deleted", {"code": code}, admin)
+    return {"ok": True, "deleted": code}
+
+
+# ─── Higher Education Institutions CRUD ───────────────────────────────────
+
+class HigherEdInstitutionIn(BaseModel):
+    code: str = Field(..., min_length=2, max_length=30)
+    name: str = Field(..., min_length=2, max_length=200)
+    type: Literal["tcu", "nactvet", "veta"]
+    region_id: Optional[int] = None
+    region_name: str = Field(..., min_length=2, max_length=80)
+    nactvet_category: Optional[Literal["higher_technical", "ttc", "health_agric"]] = None
+    status: str = Field("active", pattern="^(active|inactive)$")
+
+
+@router.get("/data/higher-ed-institutions")
+async def data_higher_ed(_=Depends(current_admin),
+                         type: Optional[str] = None,
+                         region_id: Optional[int] = None):
+    cache_key = f"admin:data:higher_ed:{type or 'all'}:{region_id or 'all'}"
+    cached_res = await _cache_get(cache_key)
+    if cached_res is not None:
+        return cached_res
+    q: dict = {}
+    if type:      q["type"] = type
+    if region_id: q["region_id"] = region_id
+    result = [d async for d in get_db().higher_ed_institutions.find(q, {"_id": 0}).sort("name", 1)]
+    await _cache_set(cache_key, result, 300)
+    return result
+
+
+@router.post("/data/higher-ed-institutions")
+async def data_higher_ed_add(body: HigherEdInstitutionIn, admin=Depends(current_admin)):
+    db = get_db()
+    if await db.higher_ed_institutions.find_one({"code": body.code}):
+        raise HTTPException(409, f"Taasisi '{body.code}' tayari ipo")
+    data = body.model_dump()
+    await db.higher_ed_institutions.insert_one(dict(data))
+    await _bust_location_caches()
+    await _publish_data_event(TOPIC_DATA_HIGHER_ED_CHANGED, "data.higher_ed_added", "higher_ed", "added", data, admin)
+    return {"ok": True, "institution": data}
+
+
+@router.patch("/data/higher-ed-institutions/{code}")
+async def data_higher_ed_update(code: str, body: HigherEdInstitutionIn, admin=Depends(current_admin)):
+    r = await get_db().higher_ed_institutions.update_one({"code": code}, {"$set": body.model_dump()})
+    if not r.matched_count:
+        raise HTTPException(404, "Taasisi haipo")
+    await _bust_location_caches()
+    await _publish_data_event(TOPIC_DATA_HIGHER_ED_CHANGED, "data.higher_ed_updated", "higher_ed", "updated", body.model_dump(), admin)
+    return {"ok": True}
+
+
+@router.delete("/data/higher-ed-institutions/{code}")
+async def data_higher_ed_delete(code: str, admin=Depends(current_admin)):
+    r = await get_db().higher_ed_institutions.delete_one({"code": code})
+    if not r.deleted_count:
+        raise HTTPException(404, "Taasisi haipo")
+    await _bust_location_caches()
+    await _publish_data_event(TOPIC_DATA_HIGHER_ED_CHANGED, "data.higher_ed_deleted", "higher_ed", "deleted", {"code": code}, admin)
+    return {"ok": True, "deleted": code}
+
+
+# ─── VETA Trades CRUD ─────────────────────────────────────────────────────
+
+class VetaSpecialization(BaseModel):
+    code: str = Field(..., min_length=2, max_length=40)
+    name: str = Field(..., min_length=2, max_length=120)
+
+
+class VetaTradeIn(BaseModel):
+    code: str = Field(..., min_length=2, max_length=30)
+    name: str = Field(..., min_length=2, max_length=120)
+    sort_order: int = 99
+    specializations: list[VetaSpecialization] = []
+
+
+@router.get("/data/veta-trades")
+async def data_veta_trades(_=Depends(current_admin)):
+    cache_key = "admin:data:veta_trades"
+    cached_res = await _cache_get(cache_key)
+    if cached_res is not None:
+        return cached_res
+    result = [d async for d in get_db().veta_trades.find({}, {"_id": 0}).sort("sort_order", 1)]
+    await _cache_set(cache_key, result, 300)
+    return result
+
+
+@router.post("/data/veta-trades")
+async def data_veta_trades_add(body: VetaTradeIn, admin=Depends(current_admin)):
+    db = get_db()
+    if await db.veta_trades.find_one({"code": body.code}):
+        raise HTTPException(409, f"Fani '{body.code}' tayari ipo")
+    data = body.model_dump()
+    await db.veta_trades.insert_one(dict(data))
+    await _bust_location_caches()
+    await _publish_data_event(TOPIC_DATA_VETA_TRADES_CHANGED, "data.veta_trade_added", "veta_trade", "added", data, admin)
+    return {"ok": True, "trade": data}
+
+
+@router.patch("/data/veta-trades/{code}")
+async def data_veta_trades_update(code: str, body: VetaTradeIn, admin=Depends(current_admin)):
+    r = await get_db().veta_trades.update_one({"code": code}, {"$set": body.model_dump()})
+    if not r.matched_count:
+        raise HTTPException(404, "Fani haipo")
+    await _bust_location_caches()
+    await _publish_data_event(TOPIC_DATA_VETA_TRADES_CHANGED, "data.veta_trade_updated", "veta_trade", "updated", body.model_dump(), admin)
+    return {"ok": True}
+
+
+@router.delete("/data/veta-trades/{code}")
+async def data_veta_trades_delete(code: str, admin=Depends(current_admin)):
+    r = await get_db().veta_trades.delete_one({"code": code})
+    if not r.deleted_count:
+        raise HTTPException(404, "Fani haipo")
+    await _bust_location_caches()
+    await _publish_data_event(TOPIC_DATA_VETA_TRADES_CHANGED, "data.veta_trade_deleted", "veta_trade", "deleted", {"code": code}, admin)
+    return {"ok": True, "deleted": code}
 
 
 @router.get("/reports/export")

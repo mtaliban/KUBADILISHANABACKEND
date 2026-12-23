@@ -29,7 +29,8 @@ async def data_version():
     # Bila hii hash haikubadiliki hata admin akiongeza data → frontend
     # cache za kale hazifutwi → "nimeongeza idara, usajili haioni".
     for col in ["regions", "districts", "health_facilities", "schools",
-                "departments", "cadres", "subjects"]:
+                "departments", "cadres", "subjects",
+                "salary_grades", "higher_ed_institutions", "veta_trades"]:
         counts[col] = await db[col].count_documents({})
     # include latest modified timestamp from admin audit if available
     try:
@@ -223,3 +224,30 @@ async def list_salary_grades(scheme: Optional[str] = Query(None)):
         q = {"scheme": scheme} if scheme else {}
         return [d async for d in get_db().salary_grades.find(q, {"_id": 0}).sort("code", 1)]
     return await cached(key, _load)
+
+
+@router.get("/higher-ed/institutions")
+async def list_higher_ed_institutions(
+    type: Optional[Literal["tcu", "nactvet", "veta"]] = Query(None),
+    region_id: Optional[int] = Query(None),
+    nactvet_category: Optional[str] = Query(None),
+):
+    """Taasisi za elimu ya juu — TCU (vyuo vikuu), NACTVET, VETA.
+    Filter kwa type na/au region_id. NACTVET inaweza kuchujwa kwa
+    nactvet_category: higher_technical | ttc | health_agric."""
+    key = f"higher_ed:{type or 'all'}:{region_id or 'all'}:{nactvet_category or 'all'}"
+    async def _load():
+        q: dict = {"status": "active"}
+        if type:            q["type"] = type
+        if region_id:       q["region_id"] = region_id
+        if nactvet_category: q["nactvet_category"] = nactvet_category
+        return [d async for d in get_db().higher_ed_institutions.find(q, {"_id": 0}).sort("name", 1)]
+    return await cached(key, _load)
+
+
+@router.get("/veta-trades")
+async def list_veta_trades():
+    """Makundi ya fani za VETA na taaluma zake (specializations)."""
+    async def _load():
+        return [d async for d in get_db().veta_trades.find({}, {"_id": 0}).sort("sort_order", 1)]
+    return await cached("veta_trades:all", _load)

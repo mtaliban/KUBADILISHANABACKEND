@@ -93,6 +93,120 @@ SEED_GRADES = (
     + [{"scheme":"VTS", "code":f"VTS {n}", "label":f"VTS {n}"}  for n in range(2,9)]
 )
 
+# Taasisi za Elimu ya Juu — TCU, NACTVET, VETA
+# region_id: 1=Arusha 2=Pwani 3=Dar 4=Dodoma 6=Iringa 10=Kilimanjaro
+#            13=Mara 14=Mbeya 15=Morogoro 16=Mtwara 17=Mwanza 25=Tabora 26=Tanga
+SEED_HIGHER_ED = [
+    # TCU — Vyuo Vikuu
+    {"code":"UDSM",    "name":"Chuo Kikuu cha Dar es Salaam (UDSM)",           "type":"tcu","region_id":3, "region_name":"Dar Es Salaam","status":"active","nactvet_category":None},
+    {"code":"MUHAS",   "name":"Chuo Kikuu cha Afya na Sayansi (MUHAS)",         "type":"tcu","region_id":3, "region_name":"Dar Es Salaam","status":"active","nactvet_category":None},
+    {"code":"ARU",     "name":"Chuo Kikuu cha Ardhi (ARU)",                     "type":"tcu","region_id":3, "region_name":"Dar Es Salaam","status":"active","nactvet_category":None},
+    {"code":"OUT",     "name":"Chuo Kikuu Huria cha Tanzania (OUT)",            "type":"tcu","region_id":3, "region_name":"Dar Es Salaam","status":"active","nactvet_category":None},
+    {"code":"SUA",     "name":"Chuo Kikuu cha Kilimo Sokoine (SUA)",            "type":"tcu","region_id":15,"region_name":"Morogoro",    "status":"active","nactvet_category":None},
+    {"code":"MZUMBE",  "name":"Chuo Kikuu Mzumbe",                              "type":"tcu","region_id":15,"region_name":"Morogoro",    "status":"active","nactvet_category":None},
+    {"code":"UDOM",    "name":"Chuo Kikuu cha Dodoma (UDOM)",                   "type":"tcu","region_id":4, "region_name":"Dodoma",      "status":"active","nactvet_category":None},
+    {"code":"MUST",    "name":"Chuo Kikuu cha Sayansi na Teknolojia Mbeya (MUST)","type":"tcu","region_id":14,"region_name":"Mbeya",    "status":"active","nactvet_category":None},
+    {"code":"MOCU",    "name":"Chuo Kikuu cha Moshi (MoCU)",                    "type":"tcu","region_id":10,"region_name":"Kilimanjaro","status":"active","nactvet_category":None},
+    {"code":"NMAIST",  "name":"Chuo cha Teknolojia ya Juu Kaskazini (NM-AIST)", "type":"tcu","region_id":1, "region_name":"Arusha",      "status":"active","nactvet_category":None},
+    {"code":"MJNUAT",  "name":"Chuo Kikuu cha Julius Nyerere Mara (MJNUAT)",    "type":"tcu","region_id":13,"region_name":"Mara",        "status":"active","nactvet_category":None},
+    {"code":"SUZA",    "name":"Chuo Kikuu cha Zanzibar (SUZA)",                 "type":"tcu","region_id":None,"region_name":"Zanzibar", "status":"active","nactvet_category":None},
+    # NACTVET — Higher Technical
+    {"code":"DIT",     "name":"Dar es Salaam Institute of Technology (DIT)",    "type":"nactvet","region_id":3, "region_name":"Dar Es Salaam","status":"active","nactvet_category":"higher_technical"},
+    {"code":"CBE",     "name":"College of Business Education (CBE)",            "type":"nactvet","region_id":3, "region_name":"Dar Es Salaam","status":"active","nactvet_category":"higher_technical"},
+    {"code":"IFM",     "name":"Institute of Finance Management (IFM)",          "type":"nactvet","region_id":3, "region_name":"Dar Es Salaam","status":"active","nactvet_category":"higher_technical"},
+    {"code":"TIA",     "name":"Tanzania Institute of Accountancy (TIA)",        "type":"nactvet","region_id":3, "region_name":"Dar Es Salaam","status":"active","nactvet_category":"higher_technical"},
+    {"code":"ATC",     "name":"Arusha Technical College (ATC)",                 "type":"nactvet","region_id":1, "region_name":"Arusha",      "status":"active","nactvet_category":"higher_technical"},
+    {"code":"VITI",    "name":"Vocational Institute of Textile (VITI)",         "type":"nactvet","region_id":3, "region_name":"Dar Es Salaam","status":"active","nactvet_category":"higher_technical"},
+    {"code":"SIDO_HQ", "name":"SIDO Training Centre",                           "type":"nactvet","region_id":3, "region_name":"Dar Es Salaam","status":"active","nactvet_category":"higher_technical"},
+    # NACTVET — TTC (Vyuo vya Ualimu)
+    {"code":"TTC_BUTIMBA", "name":"Chuo cha Ualimu Butimba",                   "type":"nactvet","region_id":17,"region_name":"Mwanza",      "status":"active","nactvet_category":"ttc"},
+    {"code":"TTC_MOROGORO","name":"Chuo cha Ualimu Morogoro",                   "type":"nactvet","region_id":15,"region_name":"Morogoro",    "status":"active","nactvet_category":"ttc"},
+    {"code":"TTC_KLERUU",  "name":"Chuo cha Ualimu Kleruu",                     "type":"nactvet","region_id":6, "region_name":"Iringa",      "status":"active","nactvet_category":"ttc"},
+    {"code":"TTC_CHANGOMBE","name":"Chuo cha Ualimu Chang'ombe",                "type":"nactvet","region_id":3, "region_name":"Dar Es Salaam","status":"active","nactvet_category":"ttc"},
+    {"code":"TTC_MONDULI", "name":"Chuo cha Ualimu Monduli",                    "type":"nactvet","region_id":1, "region_name":"Arusha",      "status":"active","nactvet_category":"ttc"},
+    {"code":"TTC_MTWARA",  "name":"Chuo cha Ualimu Mtwara",                     "type":"nactvet","region_id":16,"region_name":"Mtwara",      "status":"active","nactvet_category":"ttc"},
+    {"code":"TTC_TABORA",  "name":"Chuo cha Ualimu Tabora",                     "type":"nactvet","region_id":25,"region_name":"Tabora",      "status":"active","nactvet_category":"ttc"},
+    {"code":"TTC_MPUGUSO", "name":"Chuo cha Ualimu Mpuguso",                    "type":"nactvet","region_id":14,"region_name":"Mbeya",       "status":"active","nactvet_category":"ttc"},
+    # NACTVET — Health / Agriculture / Ministry
+    {"code":"MUHAS_INST",  "name":"Muhimbili Health Institute",                 "type":"nactvet","region_id":3, "region_name":"Dar Es Salaam","status":"active","nactvet_category":"health_agric"},
+    {"code":"MATI_ILONGA", "name":"MATI Ilonga (Morogoro)",                     "type":"nactvet","region_id":15,"region_name":"Morogoro",    "status":"active","nactvet_category":"health_agric"},
+    {"code":"MATI_MLINGANO","name":"MATI Mlingano (Tanga)",                     "type":"nactvet","region_id":26,"region_name":"Tanga",       "status":"active","nactvet_category":"health_agric"},
+    {"code":"MATI_UYOLE",  "name":"MATI Uyole (Mbeya)",                         "type":"nactvet","region_id":14,"region_name":"Mbeya",       "status":"active","nactvet_category":"health_agric"},
+    {"code":"LITI",        "name":"Land and Industrial Technology Institute (LITI)","type":"nactvet","region_id":3,"region_name":"Dar Es Salaam","status":"active","nactvet_category":"health_agric"},
+    {"code":"TENGERU",     "name":"Tengeru Agricultural Training Institute",    "type":"nactvet","region_id":1, "region_name":"Arusha",      "status":"active","nactvet_category":"health_agric"},
+    # VETA — Vituo
+    {"code":"VETA_DAR_CHANGOMBE","name":"VETA Chang'ombe (Dar es Salaam)",      "type":"veta","region_id":3, "region_name":"Dar Es Salaam","status":"active","nactvet_category":None},
+    {"code":"VETA_DAR_KIPAWA",   "name":"VETA Kipawa (Dar es Salaam)",          "type":"veta","region_id":3, "region_name":"Dar Es Salaam","status":"active","nactvet_category":None},
+    {"code":"VETA_MOROGORO",     "name":"VETA Morogoro",                        "type":"veta","region_id":15,"region_name":"Morogoro",    "status":"active","nactvet_category":None},
+    {"code":"VETA_ARUSHA",       "name":"VETA Arusha",                          "type":"veta","region_id":1, "region_name":"Arusha",      "status":"active","nactvet_category":None},
+    {"code":"VETA_DODOMA",       "name":"VETA Dodoma",                          "type":"veta","region_id":4, "region_name":"Dodoma",      "status":"active","nactvet_category":None},
+    {"code":"VETA_MWANZA",       "name":"VETA Mwanza",                          "type":"veta","region_id":17,"region_name":"Mwanza",      "status":"active","nactvet_category":None},
+    {"code":"VETA_MBEYA",        "name":"VETA Mbeya",                           "type":"veta","region_id":14,"region_name":"Mbeya",       "status":"active","nactvet_category":None},
+    {"code":"VETA_MOSHI",        "name":"VETA Moshi (Kilimanjaro)",             "type":"veta","region_id":10,"region_name":"Kilimanjaro","status":"active","nactvet_category":None},
+    {"code":"VETA_TANGA",        "name":"VETA Tanga",                           "type":"veta","region_id":26,"region_name":"Tanga",       "status":"active","nactvet_category":None},
+    {"code":"VETA_TABORA",       "name":"VETA Tabora",                          "type":"veta","region_id":25,"region_name":"Tabora",      "status":"active","nactvet_category":None},
+    {"code":"VETA_MTWARA",       "name":"VETA Mtwara",                          "type":"veta","region_id":16,"region_name":"Mtwara",      "status":"active","nactvet_category":None},
+    {"code":"VETA_SHINYANGA",    "name":"VETA Shinyanga",                       "type":"veta","region_id":21,"region_name":"Shinyanga",   "status":"active","nactvet_category":None},
+    {"code":"VETA_LINDI",        "name":"VETA Lindi",                           "type":"veta","region_id":11,"region_name":"Lindi",       "status":"active","nactvet_category":None},
+    {"code":"VETA_KIGOMA",       "name":"VETA Kigoma",                          "type":"veta","region_id":9, "region_name":"Kigoma",      "status":"active","nactvet_category":None},
+    {"code":"VETA_MARA",         "name":"VETA Mara",                            "type":"veta","region_id":13,"region_name":"Mara",        "status":"active","nactvet_category":None},
+    {"code":"VETA_IRINGA",       "name":"VETA Iringa",                          "type":"veta","region_id":6, "region_name":"Iringa",      "status":"active","nactvet_category":None},
+    {"code":"VETA_SINGIDA",      "name":"VETA Singida",                         "type":"veta","region_id":23,"region_name":"Singida",     "status":"active","nactvet_category":None},
+    {"code":"VETA_KIBAHA",       "name":"VETA Kibaha (Pwani)",                  "type":"veta","region_id":2, "region_name":"Coast",       "status":"active","nactvet_category":None},
+]
+
+SEED_VETA_TRADES = [
+    {"code":"ELECTRICAL","name":"Electrical & Electronics","sort_order":1,"specializations":[
+        {"code":"ELEC_INSTALL","name":"Electrical Installation"},
+        {"code":"ELECTRONICS","name":"Electronics & Telecommunication"},
+        {"code":"SOLAR_PV",   "name":"Solar PV Installation"},
+        {"code":"REFRIG",     "name":"Refrigeration & Air Conditioning"},
+    ]},
+    {"code":"MECHANICAL","name":"Mechanical & Automotive","sort_order":2,"specializations":[
+        {"code":"MVM",        "name":"Motor Vehicle Mechanics (MVM)"},
+        {"code":"AUTO_ELEC",  "name":"Auto Electrical"},
+        {"code":"WELDING",    "name":"Welding & Metal Fabrication"},
+        {"code":"FITTER",     "name":"Fitter & Turner (Machining)"},
+        {"code":"HEAVY_DUTY", "name":"Heavy Duty Equipment Mechanics"},
+    ]},
+    {"code":"CIVIL","name":"Civil & Building Construction","sort_order":3,"specializations":[
+        {"code":"MASONRY",    "name":"Masonry & Bricklaying"},
+        {"code":"CARPENTRY",  "name":"Carpentry & Joinery"},
+        {"code":"PLUMBING",   "name":"Plumbing & Pipe Fitting"},
+        {"code":"PAINTING",   "name":"Painting & Signwriting"},
+        {"code":"CIVIL_DRAFT","name":"Civil Drafting"},
+    ]},
+    {"code":"HOSPITALITY","name":"Hospitality & Cosmetology","sort_order":4,"specializations":[
+        {"code":"COOKERY",    "name":"Food Production (Cookery)"},
+        {"code":"F_AND_B",    "name":"Food & Beverage Sales / Services"},
+        {"code":"FRONT_OFFICE","name":"Front Office & Housekeeping"},
+        {"code":"TOUR_GUIDE", "name":"Tour Guiding"},
+        {"code":"COSMETOLOGY","name":"Cosmetology & Beauty Therapy"},
+    ]},
+    {"code":"TEXTILE","name":"Textile, Clothing & Design","sort_order":5,"specializations":[
+        {"code":"GARMENT",    "name":"Garment Making & Design"},
+        {"code":"WEAVING",    "name":"Weaving & Knitting"},
+    ]},
+    {"code":"ICT_BUSINESS","name":"ICT & Business","sort_order":6,"specializations":[
+        {"code":"ICT",        "name":"ICT"},
+        {"code":"SECRETARIAL","name":"Secretarial & Computer Applications"},
+        {"code":"OFFICE_MGT", "name":"Office Management"},
+        {"code":"STOREKEEPING","name":"Storekeeping & Supplies"},
+    ]},
+    {"code":"AGRIC_MINING","name":"Agriculture, Livestock & Mining","sort_order":7,"specializations":[
+        {"code":"AGRIC_GENERAL","name":"General Agriculture / Agro-Mechanics"},
+        {"code":"ANIMAL_HUSB",  "name":"Animal Husbandry"},
+        {"code":"MINING",       "name":"Mining Operations & Mineral Processing"},
+    ]},
+    {"code":"CROSS_CUTTING","name":"Cross-cutting Subjects","sort_order":8,"specializations":[
+        {"code":"ENGG_SCIENCE","name":"Engineering Science"},
+        {"code":"MATHEMATICS", "name":"Mathematics"},
+        {"code":"TECH_DRAWING","name":"Technical Drawing"},
+        {"code":"ENG_COMM",    "name":"English & Communication Skills"},
+        {"code":"ENTREPREN",   "name":"Entrepreneurship & Life Skills"},
+    ]},
+]
+
 SEED_DEPARTMENTS = [
     {"code":"health",            "name":"Afya",                      "status":"active","icon":None},
     {"code":"education",         "name":"Elimu",                     "status":"active","icon":None},
@@ -163,11 +277,29 @@ async def run_startup_seed() -> None:
                 upsert=True,
             )
 
+        # 6. Higher Education Institutions (TCU/NACTVET/VETA)
+        for inst in SEED_HIGHER_ED:
+            await db.higher_ed_institutions.update_one(
+                {"code": inst["code"]},
+                {"$setOnInsert": inst},
+                upsert=True,
+            )
+
+        # 7. VETA Trades (makundi ya fani)
+        for trade in SEED_VETA_TRADES:
+            await db.veta_trades.update_one(
+                {"code": trade["code"]},
+                {"$setOnInsert": trade},
+                upsert=True,
+            )
+
         counts = {
-            "cadres":        await db.cadres.count_documents({}),
-            "salary_grades": await db.salary_grades.count_documents({}),
-            "departments":   await db.departments.count_documents({}),
-            "subjects":      await db.subjects.count_documents({}),
+            "cadres":                await db.cadres.count_documents({}),
+            "salary_grades":         await db.salary_grades.count_documents({}),
+            "departments":           await db.departments.count_documents({}),
+            "subjects":              await db.subjects.count_documents({}),
+            "higher_ed_institutions":await db.higher_ed_institutions.count_documents({}),
+            "veta_trades":           await db.veta_trades.count_documents({}),
         }
         logger.info(f"startup_seed: done — {counts}")
     except Exception as exc:
