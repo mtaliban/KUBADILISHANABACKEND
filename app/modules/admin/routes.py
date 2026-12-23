@@ -1589,9 +1589,9 @@ async def migrate_default_names(admin=Depends(current_admin)):
 
 @router.post("/departments/cleanup")
 async def cleanup_departments(admin=Depends(current_admin)):
-    """Futa departments zote isipokuwa Afya, Elimu, Watumishi wa Umma."""
+    """Futa departments zote isipokuwa Afya, Elimu, Kilimo, Watumishi wa Umma."""
     db = get_db()
-    VALID = {'health', 'education', 'watumishi_wa_umma'}
+    VALID = {'health', 'education', 'kilimo', 'watumishi_wa_umma'}
     result = await db.departments.delete_many({"code": {"$nin": list(VALID)}})
     await _bust_admin_caches()
     remaining = [d async for d in db.departments.find({}, {"_id": 0, "code": 1, "name": 1})]
@@ -1949,13 +1949,14 @@ async def _next_id(db, collection: str) -> int:
 
 
 async def _ensure_default_departments(db) -> None:
-    """Hakikisha idara za msingi zipo (health/education/watumishi_wa_umma).
+    """Hakikisha idara za msingi zipo (health/education/kilimo/watumishi_wa_umma).
     Idara NYINGINE yoyote iliyoongezwa na admin HAIFUTWI hapa — vinginevyo
     data ya admin ingepotea kila mara tab ya Data/an usajili unapofunguliwa."""
     defaults = [
-        {"code": "health", "name": "Afya", "status": "active", "icon": None},
-        {"code": "education", "name": "Elimu", "status": "active", "icon": None},
-        {"code": "watumishi_wa_umma", "name": "Watumishi wa Umma", "status": "active", "icon": None},
+        {"code": "health",            "name": "Afya",                        "status": "active", "icon": None},
+        {"code": "education",         "name": "Elimu",                       "status": "active", "icon": None},
+        {"code": "kilimo",            "name": "Kilimo na Ufugaji na Uvuvi",   "status": "active", "icon": None},
+        {"code": "watumishi_wa_umma", "name": "Watumishi wa Umma",            "status": "active", "icon": None},
     ]
     for d in defaults:
         if not await db.departments.find_one({"code": d["code"]}):

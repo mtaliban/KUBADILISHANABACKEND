@@ -122,9 +122,10 @@ async def list_departments():
     # iliyoongezwa na admin ilifutwa mara tu mtumiaji akifungua usajili.)
     db = get_db()
     defaults = [
-        {"code": "health", "name": "Afya", "status": "active", "icon": None},
-        {"code": "education", "name": "Elimu", "status": "active", "icon": None},
-        {"code": "watumishi_wa_umma", "name": "Watumishi wa Umma", "status": "active", "icon": None},
+        {"code": "health",            "name": "Afya",                       "status": "active", "icon": None},
+        {"code": "education",         "name": "Elimu",                      "status": "active", "icon": None},
+        {"code": "kilimo",            "name": "Kilimo na Ufugaji na Uvuvi",  "status": "active", "icon": None},
+        {"code": "watumishi_wa_umma", "name": "Watumishi wa Umma",           "status": "active", "icon": None},
     ]
     for d in defaults:
         if not await db.departments.find_one({"code": d["code"]}):
