@@ -379,6 +379,33 @@ async def run_startup_seed() -> None:
             {"$set": {"categories": ["tcu", "nactvet", "kilimo"]}}
         )
 
+        # 7c. Fix department names (Kilimo ilikuwa "Kilimo na ufugaji" — pungufu)
+        dept_name_fixes = {
+            "kilimo":            "Kilimo na Ufugaji na Uvuvi",
+            "watumishi_wa_umma": "Watumishi wa Umma",
+            "health":            "Afya",
+            "education":         "Elimu",
+        }
+        for code, name in dept_name_fixes.items():
+            await db.departments.update_one({"code": code}, {"$set": {"name": name}})
+
+        # 7d. Flush Redis cache ya education_levels na departments ili fix 7b/7c ionekane papo hapo
+        try:
+            from .cache import get_redis
+            r = get_redis()
+            keys_to_del = []
+            async for k in r.scan_iter("education_levels:*"):
+                keys_to_del.append(k)
+            async for k in r.scan_iter("locations:departments*"):
+                keys_to_del.append(k)
+            async for k in r.scan_iter("admin:data:departments*"):
+                keys_to_del.append(k)
+            if keys_to_del:
+                await r.delete(*keys_to_del)
+                logger.info(f"startup_seed: flushed {len(keys_to_del)} cache keys (education_levels + departments)")
+        except Exception as e:
+            logger.warning(f"startup_seed: cache flush imefeli (non-fatal) — {e}")
+
         # 8. Education Levels
         for el in SEED_EDUCATION_LEVELS:
             await db.education_levels.update_one(
