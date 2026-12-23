@@ -91,6 +91,8 @@ def _to_response(user: dict):
         "outcome": user.get("outcome"),          # "got_transfer" | "found_partner" | "transferred" | null
         "outcome_at": user.get("outcome_at"),
         "profile_complete": user.get("profile_complete", False),
+        "years_of_service": user.get("years_of_service"),
+        "employment_sector": user.get("employment_sector"),
         "sector": user.get("sector"),
         "salary_scheme": user.get("salary_scheme"),
         "dmomba": user.get("dmomba"),            # "Me" | "Mke/Mume" | "Mzazi" | "Ndugu" | "Mwingine"
