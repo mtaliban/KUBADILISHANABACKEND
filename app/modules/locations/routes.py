@@ -146,7 +146,11 @@ async def list_departments():
 # Kada za zamani zenye `category` isiyolingana na code ya idara. Idara ni
 # `watumishi_wa_umma`, lakini kadha ya VEO ilihifadhiwa na category `waumma` —
 # hivyo usajili wa idara hiyo ulikuta orodha tupu ya kada na mtumiaji alikwama.
-LEGACY_CADRE_CATEGORIES = {"waumma": "watumishi_wa_umma", "service": "watumishi_wa_umma"}
+LEGACY_CADRE_CATEGORIES = {
+    "waumma":  "watumishi_wa_umma",
+    "service": "watumishi_wa_umma",
+    "utawala": "watumishi_wa_umma",
+}
 
 
 async def _normalize_cadre_categories() -> int:

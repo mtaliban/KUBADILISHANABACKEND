@@ -61,45 +61,45 @@ CADRES = [
     {"code": "TEACHER_SPECIAL",   "category": "education", "display_name": "Mwalimu wa Elimu ya Pekee (Special Needs)","requires_subjects": False, "level": "Primary",   "sector": "tamisemi", "salary_scheme": "TGTS"},
     {"code": "LAB_TECH_SCHOOL",   "category": "education", "display_name": "Lab Technician (Shule ya Sekondari)",      "requires_subjects": False, "level": "Secondary", "sector": "tamisemi", "salary_scheme": "TGS"},
 
-    # Elimu ya Juu — Chuo Kikuu (TCU / PUTS)
-    {"code": "PUTS_1", "category": "education", "display_name": "Tutorial Assistant",        "requires_subjects": False, "level": "University", "sector": "tcu",     "salary_scheme": "PUTS"},
-    {"code": "PUTS_2", "category": "education", "display_name": "Assistant Lecturer",        "requires_subjects": False, "level": "University", "sector": "tcu",     "salary_scheme": "PUTS"},
-    {"code": "PUTS_3", "category": "education", "display_name": "Lecturer",                  "requires_subjects": False, "level": "University", "sector": "tcu",     "salary_scheme": "PUTS"},
-    {"code": "PUTS_4", "category": "education", "display_name": "Senior Lecturer",           "requires_subjects": False, "level": "University", "sector": "tcu",     "salary_scheme": "PUTS"},
-    {"code": "PUTS_5", "category": "education", "display_name": "Associate Professor",       "requires_subjects": False, "level": "University", "sector": "tcu",     "salary_scheme": "PUTS"},
-    {"code": "PUTS_6", "category": "education", "display_name": "Professor",                 "requires_subjects": False, "level": "University", "sector": "tcu",     "salary_scheme": "PUTS"},
+    # Elimu ya Juu — TCU
+    {"code": "PUTS_1", "category": "tcu", "display_name": "Tutorial Assistant",   "requires_subjects": False, "level": "University", "sector": "tcu", "salary_scheme": "PUTS"},
+    {"code": "PUTS_2", "category": "tcu", "display_name": "Assistant Lecturer",   "requires_subjects": False, "level": "University", "sector": "tcu", "salary_scheme": "PUTS"},
+    {"code": "PUTS_3", "category": "tcu", "display_name": "Lecturer",             "requires_subjects": False, "level": "University", "sector": "tcu", "salary_scheme": "PUTS"},
+    {"code": "PUTS_4", "category": "tcu", "display_name": "Senior Lecturer",      "requires_subjects": False, "level": "University", "sector": "tcu", "salary_scheme": "PUTS"},
+    {"code": "PUTS_5", "category": "tcu", "display_name": "Associate Professor",  "requires_subjects": False, "level": "University", "sector": "tcu", "salary_scheme": "PUTS"},
+    {"code": "PUTS_6", "category": "tcu", "display_name": "Professor",            "requires_subjects": False, "level": "University", "sector": "tcu", "salary_scheme": "PUTS"},
 
-    # Elimu ya Juu — NACTVET (Vyuo vya Ufundi / Ualimu / Afya-Kilimo)
-    {"code": "PHTS_1", "category": "education", "display_name": "Higher Technical Teacher I",    "requires_subjects": False, "level": "NACTVET", "sector": "nactvet", "salary_scheme": "PHTS"},
-    {"code": "PHTS_2", "category": "education", "display_name": "Higher Technical Teacher II",   "requires_subjects": False, "level": "NACTVET", "sector": "nactvet", "salary_scheme": "PHTS"},
-    {"code": "PHTS_3", "category": "education", "display_name": "Senior Higher Technical Teacher","requires_subjects": False, "level": "NACTVET", "sector": "nactvet", "salary_scheme": "PHTS"},
-    {"code": "TGTS_TTC_A", "category": "education", "display_name": "Grade A Teacher (TTC)",      "requires_subjects": False, "level": "NACTVET", "sector": "nactvet", "salary_scheme": "TGTS"},
-    {"code": "TGTS_TTC_B", "category": "education", "display_name": "Grade B Teacher (TTC)",      "requires_subjects": False, "level": "NACTVET", "sector": "nactvet", "salary_scheme": "TGTS"},
-    {"code": "PTSS_1",     "category": "education", "display_name": "Principal Technical Officer I (NACTVET)",  "requires_subjects": False, "level": "NACTVET", "sector": "nactvet", "salary_scheme": "PTSS"},
-    {"code": "PTSS_2",     "category": "education", "display_name": "Principal Technical Officer II (NACTVET)", "requires_subjects": False, "level": "NACTVET", "sector": "nactvet", "salary_scheme": "PTSS"},
+    # Elimu ya Juu — NACTVET
+    {"code": "PHTS_1",    "category": "nactvet", "display_name": "Higher Technical Teacher I",             "requires_subjects": False, "level": "NACTVET", "sector": "nactvet", "salary_scheme": "PHTS"},
+    {"code": "PHTS_2",    "category": "nactvet", "display_name": "Higher Technical Teacher II",            "requires_subjects": False, "level": "NACTVET", "sector": "nactvet", "salary_scheme": "PHTS"},
+    {"code": "PHTS_3",    "category": "nactvet", "display_name": "Senior Higher Technical Teacher",        "requires_subjects": False, "level": "NACTVET", "sector": "nactvet", "salary_scheme": "PHTS"},
+    {"code": "TGTS_TTC_A","category": "nactvet", "display_name": "Grade A Teacher (TTC)",                  "requires_subjects": False, "level": "NACTVET", "sector": "nactvet", "salary_scheme": "TGTS"},
+    {"code": "TGTS_TTC_B","category": "nactvet", "display_name": "Grade B Teacher (TTC)",                  "requires_subjects": False, "level": "NACTVET", "sector": "nactvet", "salary_scheme": "TGTS"},
+    {"code": "PTSS_1",    "category": "nactvet", "display_name": "Principal Technical Officer I (NACTVET)", "requires_subjects": False, "level": "NACTVET", "sector": "nactvet", "salary_scheme": "PTSS"},
+    {"code": "PTSS_2",    "category": "nactvet", "display_name": "Principal Technical Officer II (NACTVET)","requires_subjects": False, "level": "NACTVET", "sector": "nactvet", "salary_scheme": "PTSS"},
 
-    # Elimu ya Juu — VETA (Vocational Training)
-    {"code": "VTS_2", "category": "education", "display_name": "Vocational Teacher II",           "requires_subjects": False, "level": "VETA", "sector": "veta", "salary_scheme": "VTS"},
-    {"code": "VTS_3", "category": "education", "display_name": "Vocational Teacher III",          "requires_subjects": False, "level": "VETA", "sector": "veta", "salary_scheme": "VTS"},
-    {"code": "VTS_4", "category": "education", "display_name": "Senior Vocational Teacher I",     "requires_subjects": False, "level": "VETA", "sector": "veta", "salary_scheme": "VTS"},
-    {"code": "VTS_5", "category": "education", "display_name": "Senior Vocational Teacher II",    "requires_subjects": False, "level": "VETA", "sector": "veta", "salary_scheme": "VTS"},
-    {"code": "VTS_6", "category": "education", "display_name": "Principal Vocational Teacher I",  "requires_subjects": False, "level": "VETA", "sector": "veta", "salary_scheme": "VTS"},
-    {"code": "VTS_7", "category": "education", "display_name": "Principal Vocational Teacher II", "requires_subjects": False, "level": "VETA", "sector": "veta", "salary_scheme": "VTS"},
-    {"code": "VTS_8", "category": "education", "display_name": "Chief Vocational Teacher",        "requires_subjects": False, "level": "VETA", "sector": "veta", "salary_scheme": "VTS"},
+    # Elimu ya Juu — VETA
+    {"code": "VTS_2", "category": "veta", "display_name": "Vocational Teacher II",           "requires_subjects": False, "level": "VETA", "sector": "veta", "salary_scheme": "VTS"},
+    {"code": "VTS_3", "category": "veta", "display_name": "Vocational Teacher III",          "requires_subjects": False, "level": "VETA", "sector": "veta", "salary_scheme": "VTS"},
+    {"code": "VTS_4", "category": "veta", "display_name": "Senior Vocational Teacher I",     "requires_subjects": False, "level": "VETA", "sector": "veta", "salary_scheme": "VTS"},
+    {"code": "VTS_5", "category": "veta", "display_name": "Senior Vocational Teacher II",    "requires_subjects": False, "level": "VETA", "sector": "veta", "salary_scheme": "VTS"},
+    {"code": "VTS_6", "category": "veta", "display_name": "Principal Vocational Teacher I",  "requires_subjects": False, "level": "VETA", "sector": "veta", "salary_scheme": "VTS"},
+    {"code": "VTS_7", "category": "veta", "display_name": "Principal Vocational Teacher II", "requires_subjects": False, "level": "VETA", "sector": "veta", "salary_scheme": "VTS"},
+    {"code": "VTS_8", "category": "veta", "display_name": "Chief Vocational Teacher",        "requires_subjects": False, "level": "VETA", "sector": "veta", "salary_scheme": "VTS"},
 
-    # Utawala wa Umma (Watumishi wa Umma — TGS)
-    {"code": "VEO",          "category": "utawala", "display_name": "Village Executive Officer (VEO)",      "requires_subjects": False, "sector": "tamisemi", "salary_scheme": "TGS"},
-    {"code": "MEO",          "category": "utawala", "display_name": "Mtaa Executive Officer (MEO)",         "requires_subjects": False, "sector": "tamisemi", "salary_scheme": "TGS"},
-    {"code": "WEO",          "category": "utawala", "display_name": "Ward Executive Officer (WEO)",         "requires_subjects": False, "sector": "tamisemi", "salary_scheme": "TGS"},
-    {"code": "HRO",          "category": "utawala", "display_name": "Human Resources Officer (HRO)",        "requires_subjects": False, "sector": "all",      "salary_scheme": "TGS"},
-    {"code": "AO",           "category": "utawala", "display_name": "Administrative Officer (AO)",          "requires_subjects": False, "sector": "all",      "salary_scheme": "TGS"},
-    {"code": "RECORDS_OFF",  "category": "utawala", "display_name": "Records Management Officer",           "requires_subjects": False, "sector": "all",      "salary_scheme": "TGS"},
-    {"code": "PERS_SEC",     "category": "utawala", "display_name": "Personal Secretary",                   "requires_subjects": False, "sector": "all",      "salary_scheme": "TGS"},
-    {"code": "ACCOUNTS_OFF", "category": "utawala", "display_name": "Accountant / Finance Officer",         "requires_subjects": False, "sector": "all",      "salary_scheme": "TGS"},
-    {"code": "PROC_OFF",     "category": "utawala", "display_name": "Procurement Officer",                  "requires_subjects": False, "sector": "all",      "salary_scheme": "TGS"},
-    {"code": "LEGAL_OFF",    "category": "utawala", "display_name": "Legal Officer",                        "requires_subjects": False, "sector": "all",      "salary_scheme": "TGS"},
-    {"code": "INFO_COMM",    "category": "utawala", "display_name": "Information & Communication Officer",  "requires_subjects": False, "sector": "all",      "salary_scheme": "TGS"},
-    {"code": "PLANNING_OFF", "category": "utawala", "display_name": "Planning Officer",                     "requires_subjects": False, "sector": "all",      "salary_scheme": "TGS"},
+    # Watumishi wa Umma (TGS)
+    {"code": "VEO",          "category": "watumishi_wa_umma", "display_name": "Village Executive Officer (VEO)",      "requires_subjects": False, "sector": "tamisemi", "salary_scheme": "TGS"},
+    {"code": "MEO",          "category": "watumishi_wa_umma", "display_name": "Mtaa Executive Officer (MEO)",         "requires_subjects": False, "sector": "tamisemi", "salary_scheme": "TGS"},
+    {"code": "WEO",          "category": "watumishi_wa_umma", "display_name": "Ward Executive Officer (WEO)",         "requires_subjects": False, "sector": "tamisemi", "salary_scheme": "TGS"},
+    {"code": "HRO",          "category": "watumishi_wa_umma", "display_name": "Human Resources Officer (HRO)",        "requires_subjects": False, "sector": "all",      "salary_scheme": "TGS"},
+    {"code": "AO",           "category": "watumishi_wa_umma", "display_name": "Administrative Officer (AO)",          "requires_subjects": False, "sector": "all",      "salary_scheme": "TGS"},
+    {"code": "RECORDS_OFF",  "category": "watumishi_wa_umma", "display_name": "Records Management Officer",           "requires_subjects": False, "sector": "all",      "salary_scheme": "TGS"},
+    {"code": "PERS_SEC",     "category": "watumishi_wa_umma", "display_name": "Personal Secretary",                   "requires_subjects": False, "sector": "all",      "salary_scheme": "TGS"},
+    {"code": "ACCOUNTS_OFF", "category": "watumishi_wa_umma", "display_name": "Accountant / Finance Officer",         "requires_subjects": False, "sector": "all",      "salary_scheme": "TGS"},
+    {"code": "PROC_OFF",     "category": "watumishi_wa_umma", "display_name": "Procurement Officer",                  "requires_subjects": False, "sector": "all",      "salary_scheme": "TGS"},
+    {"code": "LEGAL_OFF",    "category": "watumishi_wa_umma", "display_name": "Legal Officer",                        "requires_subjects": False, "sector": "all",      "salary_scheme": "TGS"},
+    {"code": "INFO_COMM",    "category": "watumishi_wa_umma", "display_name": "Information & Communication Officer",  "requires_subjects": False, "sector": "all",      "salary_scheme": "TGS"},
+    {"code": "PLANNING_OFF", "category": "watumishi_wa_umma", "display_name": "Planning Officer",                     "requires_subjects": False, "sector": "all",      "salary_scheme": "TGS"},
 
     # Kilimo, Mifugo, Uvuvi na Ushirika (TGS / TGHS)
     {"code": "AFISA_KILIMO",   "category": "kilimo", "display_name": "Afisa Kilimo",                 "requires_subjects": False, "sector": "all", "salary_scheme": "TGS"},
@@ -151,8 +151,8 @@ _PUTS_LABELS = {
 }
 
 SALARY_GRADES = (
-    # TGTS — A..D
-    [{"scheme": "TGTS", "code": f"TGTS {g}", "label": f"TGTS {g}"} for g in ["A", "B", "C", "D"]]
+    # TGTS — A..H
+    [{"scheme": "TGTS", "code": f"TGTS {g}", "label": f"TGTS {g}"} for g in ["A", "B", "C", "D", "E", "F", "G", "H"]]
     # TGHS — A..J
     + [{"scheme": "TGHS", "code": f"TGHS {g}", "label": f"TGHS {g}"} for g in ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]]
     # TGS — A..P

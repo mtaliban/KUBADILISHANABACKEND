@@ -22,7 +22,7 @@ _PUTS_LABELS = {
 }
 
 SALARY_GRADES = (
-    [{"scheme": "TGTS", "code": f"TGTS {g}", "label": f"TGTS {g}"} for g in ["A", "B", "C", "D"]]
+    [{"scheme": "TGTS", "code": f"TGTS {g}", "label": f"TGTS {g}"} for g in ["A", "B", "C", "D", "E", "F", "G", "H"]]
     + [{"scheme": "TGHS", "code": f"TGHS {g}", "label": f"TGHS {g}"} for g in ["A","B","C","D","E","F","G","H","I","J"]]
     + [{"scheme": "TGS",  "code": f"TGS {g}",  "label": f"TGS {g}"}  for g in ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P"]]
     + [{"scheme": "PUTS", "code": f"PUTS {n}", "label": f"PUTS {n} — {_PUTS_LABELS[n]}"} for n in range(1, 7)]

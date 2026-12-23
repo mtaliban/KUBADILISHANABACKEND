@@ -13,6 +13,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .config import settings
 from .events.subscriber import start_subscriber, stop_subscriber
+from .startup import run_startup_seed
 from .modules.auth.routes import router as auth_router
 from .modules.users.routes import router as users_router
 from .modules.locations.routes import router as locations_router
@@ -37,6 +38,7 @@ async def lifespan(app: FastAPI):
         logger.warning("⚠️  JWT_SECRET ni default! Weka env JWT_SECRET kabla ya production — "
                        "vinginevyo mtu yeyote anaweza kuforge tokens.")
     logger.info(f"Starting backend. MQTT: {settings.mqtt_host}:{settings.mqtt_port}, Mongo: OK")
+    await run_startup_seed()
     try:
         start_subscriber()
     except Exception as e:
