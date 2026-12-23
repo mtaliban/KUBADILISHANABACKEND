@@ -130,6 +130,7 @@ async def true_matches(user=Depends(current_user), limit: int = Query(50, le=200
             "contact_enabled": bool(other.get("contact_enabled")),
             "years_of_service": other.get("years_of_service"),
             "employment_sector": other.get("employment_sector"),
+            "has_match": other.get("has_match", "hajajibu"),
             "online": ws_manager.is_online(str(other["_id"])),
             "matched_at": m.get("matched_at"),
         })
@@ -193,6 +194,7 @@ def _candidate_out(u: dict, score: float | None = None, my_station: dict | None 
         "education_level": u.get("education_level"),
         "institution_name": u.get("institution_name"),
         "outcome": u.get("outcome"),
+        "has_match": u.get("has_match", "hajajibu"),
         "score": score,
         "current_station": u.get("current_station"),
         "desired_destinations": dests,

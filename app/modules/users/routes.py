@@ -91,6 +91,7 @@ def _to_response(user: dict):
         "outcome": user.get("outcome"),          # "got_transfer" | "found_partner" | "transferred" | null
         "outcome_at": user.get("outcome_at"),
         "profile_complete": user.get("profile_complete", False),
+        "has_match": user.get("has_match", "hajajibu"),  # "amepata" | "hajapata" | "hajajibu"
         "years_of_service": user.get("years_of_service"),
         "employment_sector": user.get("employment_sector"),
         "sector": user.get("sector"),
@@ -338,6 +339,25 @@ async def update_prefs(prefs: NotificationPrefs, user=Depends(current_user)):
     })
     fresh = await get_db().users.find_one({"_id": user["_id"]})
     return _to_response(fresh)
+
+
+class MatchStatusRequest(BaseModel):
+    has_match: str = Field(..., pattern="^(amepata|hajapata)$")
+
+
+@router.patch("/me/match")
+async def set_match_status(body: MatchStatusRequest, user=Depends(current_user)):
+    """Mtumiaji aweke hali yake ya kupata au kutopata kubadilishana."""
+    now = datetime.now(timezone.utc)
+    await get_db().users.update_one(
+        {"_id": user["_id"]},
+        {"$set": {"has_match": body.has_match, "updated_at": now}},
+    )
+    publish(TOPIC_USER_PROFILE_UPDATED, {
+        "event": "user.match_status_set", "user_id": str(user["_id"]),
+        "has_match": body.has_match, "occurred_at": now.isoformat(),
+    })
+    return {"ok": True, "has_match": body.has_match}
 
 
 class OutcomeRequest(BaseModel):
