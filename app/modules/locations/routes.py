@@ -30,7 +30,8 @@ async def data_version():
     # cache za kale hazifutwi → "nimeongeza idara, usajili haioni".
     for col in ["regions", "districts", "health_facilities", "schools",
                 "departments", "cadres", "subjects",
-                "salary_grades", "higher_ed_institutions", "veta_trades"]:
+                "salary_grades", "higher_ed_institutions", "veta_trades",
+                "education_levels"]:
         counts[col] = await db[col].count_documents({})
     # include latest modified timestamp from admin audit if available
     try:
@@ -251,3 +252,19 @@ async def list_veta_trades():
     async def _load():
         return [d async for d in get_db().veta_trades.find({}, {"_id": 0}).sort("sort_order", 1)]
     return await cached("veta_trades:all", _load)
+
+
+@router.get("/education-levels")
+async def list_education_levels(
+    category: Optional[str] = Query(None),
+):
+    """Viwango vya elimu — certificate/diploma/degree/masters/phd/md/specialist/veta_*.
+    Filter kwa category (health/education/watumishi_wa_umma/kilimo/tcu/nactvet/veta).
+    Bila category inarudisha zote."""
+    key = f"education_levels:{category or 'all'}"
+    async def _load():
+        q: dict = {"status": "active"}
+        if category:
+            q["categories"] = category  # MongoDB: category ndani ya array
+        return [d async for d in get_db().education_levels.find(q, {"_id": 0}).sort("sort_order", 1)]
+    return await cached(key, _load)

@@ -25,6 +25,7 @@ from ...events.topics import (
     TOPIC_DATA_REGIONS_CHANGED, TOPIC_DATA_DISTRICTS_CHANGED,
     TOPIC_DATA_FACILITIES_CHANGED, TOPIC_DATA_SALARY_GRADES_CHANGED,
     TOPIC_DATA_HIGHER_ED_CHANGED, TOPIC_DATA_VETA_TRADES_CHANGED,
+    TOPIC_DATA_EDUCATION_LEVELS_CHANGED,
 )
 from ...security import current_admin, current_user, _is_valid_object_id, hash_password, normalize_phone, normalize_email
 from ...cache import get_redis
@@ -1871,6 +1872,7 @@ async def _bust_location_caches() -> None:
         keys += [k async for k in r.scan_iter("salary_grades:*")]
         keys += [k async for k in r.scan_iter("higher_ed:*")]
         keys += [k async for k in r.scan_iter("veta_trades:*")]
+        keys += [k async for k in r.scan_iter("education_levels:*")]
         if keys:
             await r.delete(*keys)
     except Exception:
@@ -2528,6 +2530,62 @@ async def data_veta_trades_delete(code: str, admin=Depends(current_admin)):
         raise HTTPException(404, "Fani haipo")
     await _bust_location_caches()
     await _publish_data_event(TOPIC_DATA_VETA_TRADES_CHANGED, "data.veta_trade_deleted", "veta_trade", "deleted", {"code": code}, admin)
+    return {"ok": True, "deleted": code}
+
+
+# ─── Education Levels CRUD ────────────────────────────────────────────────
+
+class EducationLevelIn(BaseModel):
+    code: str = Field(..., min_length=2, max_length=30)
+    label: str = Field(..., min_length=2, max_length=120)
+    categories: list[str] = Field(..., min_length=1)
+    sort_order: int = 99
+    status: str = Field("active", pattern="^(active|inactive)$")
+
+
+@router.get("/data/education-levels")
+async def data_education_levels(_=Depends(current_admin), category: Optional[str] = None):
+    cache_key = f"admin:data:education_levels:{category or 'all'}"
+    cached_res = await _cache_get(cache_key)
+    if cached_res is not None:
+        return cached_res
+    q: dict = {}
+    if category:
+        q["categories"] = category
+    result = [d async for d in get_db().education_levels.find(q, {"_id": 0}).sort("sort_order", 1)]
+    await _cache_set(cache_key, result, 300)
+    return result
+
+
+@router.post("/data/education-levels")
+async def data_education_levels_add(body: EducationLevelIn, admin=Depends(current_admin)):
+    db = get_db()
+    if await db.education_levels.find_one({"code": body.code}):
+        raise HTTPException(409, f"Kiwango '{body.code}' tayari kipo")
+    data = body.model_dump()
+    await db.education_levels.insert_one(dict(data))
+    await _bust_location_caches()
+    await _publish_data_event(TOPIC_DATA_EDUCATION_LEVELS_CHANGED, "data.education_level_added", "education_level", "added", data, admin)
+    return {"ok": True, "education_level": data}
+
+
+@router.patch("/data/education-levels/{code}")
+async def data_education_levels_update(code: str, body: EducationLevelIn, admin=Depends(current_admin)):
+    r = await get_db().education_levels.update_one({"code": code}, {"$set": body.model_dump()})
+    if not r.matched_count:
+        raise HTTPException(404, "Kiwango hakipo")
+    await _bust_location_caches()
+    await _publish_data_event(TOPIC_DATA_EDUCATION_LEVELS_CHANGED, "data.education_level_updated", "education_level", "updated", body.model_dump(), admin)
+    return {"ok": True}
+
+
+@router.delete("/data/education-levels/{code}")
+async def data_education_levels_delete(code: str, admin=Depends(current_admin)):
+    r = await get_db().education_levels.delete_one({"code": code})
+    if not r.deleted_count:
+        raise HTTPException(404, "Kiwango hakipo")
+    await _bust_location_caches()
+    await _publish_data_event(TOPIC_DATA_EDUCATION_LEVELS_CHANGED, "data.education_level_deleted", "education_level", "deleted", {"code": code}, admin)
     return {"ok": True, "deleted": code}
 
 

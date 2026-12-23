@@ -42,6 +42,7 @@ TOPIC_DATA_FACILITIES_CHANGED     = "kv/data/facilities_changed"
 TOPIC_DATA_SALARY_GRADES_CHANGED  = "kv/data/salary_grades_changed"
 TOPIC_DATA_HIGHER_ED_CHANGED      = "kv/data/higher_ed_changed"
 TOPIC_DATA_VETA_TRADES_CHANGED    = "kv/data/veta_trades_changed"
+TOPIC_DATA_EDUCATION_LEVELS_CHANGED = "kv/data/education_levels_changed"
 
 # Analytics
 TOPIC_PAGE_VIEWED = "kv/page/viewed"

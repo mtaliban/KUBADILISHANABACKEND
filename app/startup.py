@@ -207,6 +207,21 @@ SEED_VETA_TRADES = [
     ]},
 ]
 
+SEED_EDUCATION_LEVELS = [
+    {"code":"certificate",  "label":"Cheti (Certificate)",        "categories":["education","watumishi_wa_umma","kilimo","health"],               "sort_order":1,"status":"active"},
+    {"code":"diploma",      "label":"Stashahada (Diploma)",        "categories":["education","watumishi_wa_umma","kilimo","health","nactvet"],      "sort_order":2,"status":"active"},
+    {"code":"degree",       "label":"Shahada (Degree / Bachelor's)","categories":["education","watumishi_wa_umma","kilimo","health","tcu","nactvet"],"sort_order":3,"status":"active"},
+    {"code":"masters",      "label":"Uzamili (Master's)",          "categories":["education","watumishi_wa_umma","kilimo","health","tcu","nactvet"],"sort_order":4,"status":"active"},
+    {"code":"phd",          "label":"Uzamivu (PhD)",               "categories":["education","tcu","nactvet"],                                      "sort_order":5,"status":"active"},
+    {"code":"md",           "label":"Dawa (MD)",                   "categories":["health"],                                                         "sort_order":6,"status":"active"},
+    {"code":"specialist",   "label":"Mtaalamu (Specialist)",       "categories":["health"],                                                         "sort_order":7,"status":"active"},
+    {"code":"veta_nva3",    "label":"NVA Daraja la 3 + VTTC",     "categories":["veta"],                                                           "sort_order":1,"status":"active"},
+    {"code":"veta_cert",    "label":"Cheti NTA 4/5 + VTTC",       "categories":["veta"],                                                           "sort_order":2,"status":"active"},
+    {"code":"veta_diploma", "label":"Stashahada NTA 6 + VTTC",    "categories":["veta"],                                                           "sort_order":3,"status":"active"},
+    {"code":"veta_degree",  "label":"Shahada + VTTC",             "categories":["veta"],                                                           "sort_order":4,"status":"active"},
+    {"code":"veta_masters", "label":"Uzamili (Master's)",          "categories":["veta"],                                                           "sort_order":5,"status":"active"},
+]
+
 SEED_DEPARTMENTS = [
     {"code":"health",            "name":"Afya",                      "status":"active","icon":None},
     {"code":"education",         "name":"Elimu",                     "status":"active","icon":None},
@@ -293,6 +308,14 @@ async def run_startup_seed() -> None:
                 upsert=True,
             )
 
+        # 8. Education Levels
+        for el in SEED_EDUCATION_LEVELS:
+            await db.education_levels.update_one(
+                {"code": el["code"]},
+                {"$setOnInsert": el},
+                upsert=True,
+            )
+
         counts = {
             "cadres":                await db.cadres.count_documents({}),
             "salary_grades":         await db.salary_grades.count_documents({}),
@@ -300,6 +323,7 @@ async def run_startup_seed() -> None:
             "subjects":              await db.subjects.count_documents({}),
             "higher_ed_institutions":await db.higher_ed_institutions.count_documents({}),
             "veta_trades":           await db.veta_trades.count_documents({}),
+            "education_levels":      await db.education_levels.count_documents({}),
         }
         logger.info(f"startup_seed: done — {counts}")
     except Exception as exc:
