@@ -205,10 +205,21 @@ async def list_cadres(
 
 @router.get("/cadres/subjects")
 async def list_subjects(level: Optional[str] = Query(None)):
-    """Masomo — bila `level` inarudisha yote (Primary + Secondary); ukibainisha
-    `level=Primary` au `level=Secondary` unapata kiwango hicho tu."""
+    """Masomo — bila `level` inarudisha yote (Secondary tu sasa); ukibainisha
+    `level=Secondary` unapata Secondary tu."""
     key = f"subjects:{level or 'all'}"
     async def _load():
         q = {"level": level} if level else {}
         return [d async for d in get_db().subjects.find(q, {"_id": 0}).sort("name", 1)]
+    return await cached(key, _load)
+
+
+@router.get("/salary-grades")
+async def list_salary_grades(scheme: Optional[str] = Query(None)):
+    """Ngazi za mishahara — scheme ni TGTS/TGHS/TGS/PUTS/PHTS/PTSS/VTS.
+    Bila scheme inarudisha zote. Zinatoka DB (salary_grades collection)."""
+    key = f"salary_grades:{scheme or 'all'}"
+    async def _load():
+        q = {"scheme": scheme} if scheme else {}
+        return [d async for d in get_db().salary_grades.find(q, {"_id": 0}).sort("code", 1)]
     return await cached(key, _load)

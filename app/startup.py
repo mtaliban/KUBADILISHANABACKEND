@@ -100,6 +100,24 @@ SEED_DEPARTMENTS = [
     {"code":"watumishi_wa_umma", "name":"Watumishi wa Umma",         "status":"active","icon":None},
 ]
 
+# Masomo ya Sekondari tu — Msingi hawana masomo (requires_subjects=False)
+SEED_SUBJECTS = [
+    {"code":"MATH",   "name":"Mathematics",                   "level":"Secondary"},
+    {"code":"PHYS",   "name":"Physics",                       "level":"Secondary"},
+    {"code":"CHEM",   "name":"Chemistry",                     "level":"Secondary"},
+    {"code":"BIO",    "name":"Biology",                       "level":"Secondary"},
+    {"code":"ENG",    "name":"English",                       "level":"Secondary"},
+    {"code":"KISW",   "name":"Kiswahili",                     "level":"Secondary"},
+    {"code":"HIST",   "name":"History",                       "level":"Secondary"},
+    {"code":"GEO",    "name":"Geography",                     "level":"Secondary"},
+    {"code":"IT",     "name":"Information & Computer Studies","level":"Secondary"},
+    {"code":"SPORTS", "name":"Sports / Physical Education",   "level":"Secondary"},
+    {"code":"CIVICS", "name":"Civics",                        "level":"Secondary"},
+    {"code":"COMM",   "name":"Commerce",                      "level":"Secondary"},
+    {"code":"BOOK",   "name":"Book Keeping",                  "level":"Secondary"},
+    {"code":"AGRIC",  "name":"Agriculture",                   "level":"Secondary"},
+]
+
 
 async def run_startup_seed() -> None:
     """Idempotent upsert — inafanywa kila boots, haraka (indexed by code)."""
@@ -136,10 +154,20 @@ async def run_startup_seed() -> None:
                 upsert=True,
             )
 
+        # 5. Subjects — futa Primary, upsert Secondary tu
+        await db.subjects.delete_many({"level": "Primary"})
+        for s in SEED_SUBJECTS:
+            await db.subjects.update_one(
+                {"code": s["code"]},
+                {"$set": s},
+                upsert=True,
+            )
+
         counts = {
             "cadres":        await db.cadres.count_documents({}),
             "salary_grades": await db.salary_grades.count_documents({}),
             "departments":   await db.departments.count_documents({}),
+            "subjects":      await db.subjects.count_documents({}),
         }
         logger.info(f"startup_seed: done — {counts}")
     except Exception as exc:

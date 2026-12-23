@@ -149,7 +149,13 @@ def main():
     db.salary_grades.insert_many(SALARY_GRADES)
     print(f"salary_grades: {db.salary_grades.count_documents({})} entries")
 
-    # 4. Ensure departments (idempotent)
+    # 4. Futa masomo ya Primary
+    r = db.subjects.delete_many({"level": "Primary"})
+    if r.deleted_count:
+        print(f"  Deleted {r.deleted_count} Primary subjects")
+    print(f"subjects (remaining): {db.subjects.count_documents({})}")
+
+    # 5. Ensure departments (idempotent)
     depts = [
         {"code": "health",            "name": "Afya",                      "status": "active", "icon": None},
         {"code": "education",         "name": "Elimu",                     "status": "active", "icon": None},
