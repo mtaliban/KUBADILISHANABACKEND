@@ -85,7 +85,7 @@ _PUTS_LABELS = {1:"Tutorial Assistant",2:"Assistant Lecturer",3:"Lecturer",4:"Se
 
 SEED_GRADES = (
     [{"scheme":"TGTS","code":f"TGTS {g}","label":f"TGTS {g}"} for g in ["A","B","C","D","E","F","G","H"]]
-    + [{"scheme":"TGHS","code":f"TGHS {g}","label":f"TGHS {g}"} for g in ["A","B","C","D","E","F","G","H","I","J"]]
+    + [{"scheme":"TGHS","code":f"TGHS {g}","label":f"TGHS {g}"} for g in ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P"]]
     + [{"scheme":"TGS", "code":f"TGS {g}", "label":f"TGS {g}"}  for g in ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P"]]
     + [{"scheme":"PUTS","code":f"PUTS {n}","label":f"PUTS {n} — {_PUTS_LABELS[n]}"} for n in range(1,7)]
     + [{"scheme":"PHTS","code":f"PHTS {n}","label":f"PHTS {n}"} for n in range(1,4)]

@@ -143,8 +143,8 @@ _PUTS_LABELS = {
 SALARY_GRADES = (
     # TGTS — A..H
     [{"scheme": "TGTS", "code": f"TGTS {g}", "label": f"TGTS {g}"} for g in ["A", "B", "C", "D", "E", "F", "G", "H"]]
-    # TGHS — A..J
-    + [{"scheme": "TGHS", "code": f"TGHS {g}", "label": f"TGHS {g}"} for g in ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]]
+    # TGHS — A..P
+    + [{"scheme": "TGHS", "code": f"TGHS {g}", "label": f"TGHS {g}"} for g in ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]]
     # TGS — A..P
     + [{"scheme": "TGS", "code": f"TGS {g}", "label": f"TGS {g}"} for g in ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]]
     # PUTS — 1..6, with display_name label
