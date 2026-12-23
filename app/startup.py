@@ -271,6 +271,20 @@ async def run_startup_seed() -> None:
             if r.modified_count:
                 logger.info(f"startup_seed: migrated {r.modified_count} cadres '{old}' → '{new}'")
 
+        # 1a2. Fix Watumishi wa Umma cadre display names (zamani VEO ilikuwa "IDARA YA UTAWALA(VEO)")
+        umma_name_fixes = {
+            "VEO": "Village Executive Officer (VEO)",
+            "MEO": "Mtaa Executive Officer (MEO)",
+            "WEO": "Ward Executive Officer (WEO)",
+            "HRO": "Human Resources Officer (HRO)",
+            "AO":  "Administrative Officer (AO)",
+        }
+        for code, name in umma_name_fixes.items():
+            await db.cadres.update_one(
+                {"code": code, "display_name": {"$not": {"$regex": "^" + name[:10]}}},
+                {"$set": {"display_name": name}}
+            )
+
         # 1b. Fix NACTVET cadre display names (old data had wrong names for PHTS 1-3)
         nactvet_fixes = [
             ("PHTS_1", {"display_name":"Tutorial Assistant",  "nactvet_category":"higher_technical","salary_grade":"PHTS 1"}),
