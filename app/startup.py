@@ -224,7 +224,7 @@ SEED_EDUCATION_LEVELS = [
     {"code":"diploma",      "label":"Stashahada (Diploma)",        "categories":["education","watumishi_wa_umma","kilimo","health","nactvet"],      "sort_order":2,"status":"active"},
     {"code":"degree",       "label":"Shahada (Degree / Bachelor's)","categories":["education","watumishi_wa_umma","kilimo","health","tcu","nactvet"],"sort_order":3,"status":"active"},
     {"code":"masters",      "label":"Uzamili (Master's)",          "categories":["education","watumishi_wa_umma","kilimo","health","tcu","nactvet"],"sort_order":4,"status":"active"},
-    {"code":"phd",          "label":"Uzamivu (PhD)",               "categories":["education","tcu","nactvet"],                                      "sort_order":5,"status":"active"},
+    {"code":"phd",          "label":"Uzamivu (PhD)",               "categories":["tcu","nactvet","kilimo"],                                      "sort_order":5,"status":"active"},
     {"code":"md",           "label":"Dawa (MD)",                   "categories":["health"],                                                         "sort_order":6,"status":"active"},
     {"code":"specialist",   "label":"Mtaalamu (Specialist)",       "categories":["health"],                                                         "sort_order":7,"status":"active"},
     {"code":"veta_nva3",    "label":"NVA Daraja la 3 + VTTC",     "categories":["veta"],                                                           "sort_order":1,"status":"active"},
@@ -358,6 +358,12 @@ async def run_startup_seed() -> None:
                 {"$setOnInsert": trade},
                 upsert=True,
             )
+
+        # 7b. Fix PhD education level categories (education ilikuwa mbaya — inaonyesha kwa Msingi/Sekondari)
+        await db.education_levels.update_one(
+            {"code": "phd"},
+            {"$set": {"categories": ["tcu", "nactvet", "kilimo"]}}
+        )
 
         # 8. Education Levels
         for el in SEED_EDUCATION_LEVELS:
