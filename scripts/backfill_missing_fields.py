@@ -308,7 +308,7 @@ def scheme_for(user: dict, cadres_map: dict) -> str:
         return "TGS_UMMA"
 
     # Fallback kwa category
-    cat = user.get("category", "")
+    cat = user.get("category") or ""
     fallback = {
         "health":              "TGHS",
         "education":           "TGTS",
