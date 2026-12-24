@@ -56,10 +56,6 @@ class RegisterRequest(BaseModel):
     fani: Optional[str] = None
     cheo: Optional[str] = None
     education_level: Optional[str] = None
-    # Taarifa za ziada
-    dmomba: Optional[str] = None      # "Me" | "Mke/Mume" | "Mzazi" | ...
-    njia_arifa: Optional[str] = None  # "SMS" | "WhatsApp"
-
     @field_validator("subjects")
     @classmethod
     def dedupe(cls, v): return list(dict.fromkeys(v))
@@ -73,6 +69,8 @@ class RegisterResponse(BaseModel):
     cadre_code: str
     access_token: str
     token_type: str = "bearer"
+    is_verified: bool = False
+    has_match: str = "hajapata"
 
 
 class LoginRequest(BaseModel):
@@ -89,6 +87,8 @@ class LoginResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     is_admin: bool = False
+    is_verified: bool = False
+    has_match: str = "hajapata"
 
 
 class ForgotPasswordRequest(BaseModel):

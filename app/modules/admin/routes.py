@@ -3392,8 +3392,6 @@ async def admin_contacts(
             "current_station": u.get("current_station"),
             "desired_destinations": u.get("desired_destinations", []),
             "subjects": u.get("subjects", []),
-            "dmomba": u.get("dmomba"),
-            "njia_arifa": u.get("njia_arifa"),
             "outcome": u.get("outcome"),
             "outcome_at": u.get("outcome_at"),
             "is_verified": u.get("is_verified", False),
@@ -3443,3 +3441,86 @@ async def send_contacts_sms(body: BulkContactsSmsRequest, admin=Depends(current_
         return {"ok": True, "sent": 0}
     sent = await asyncio.get_event_loop().run_in_executor(None, send_bulk_sms, phones, body.message)
     return {"ok": True, "total": len(phones), "sent": sent}
+
+
+# ─── Settings: has-match-prompt + board-filter (B9) ──────────────────────────
+
+class HasMatchPromptSettings(BaseModel):
+    enabled: bool
+
+
+class BoardFilterSettings(BaseModel):
+    hide_wamepata: bool
+
+
+@router.get("/settings/has-match-prompt")
+async def get_has_match_prompt(_=Depends(current_admin)):
+    db = get_db()
+    doc = await db.settings.find_one({"key": "has_match_prompt"})
+    return {"enabled": bool(doc.get("enabled", False)) if doc else False}
+
+
+@router.put("/settings/has-match-prompt")
+async def set_has_match_prompt(body: HasMatchPromptSettings, _=Depends(current_admin)):
+    db = get_db()
+    await db.settings.update_one(
+        {"key": "has_match_prompt"},
+        {"$set": {"enabled": body.enabled, "updated_at": datetime.now(timezone.utc)}},
+        upsert=True,
+    )
+    return {"ok": True, "enabled": body.enabled}
+
+
+@router.get("/settings/board-filter")
+async def get_board_filter(_=Depends(current_admin)):
+    db = get_db()
+    doc = await db.settings.find_one({"key": "board_filter"})
+    return {"hide_wamepata": bool(doc.get("hide_wamepata", False)) if doc else False}
+
+
+@router.put("/settings/board-filter")
+async def set_board_filter(body: BoardFilterSettings, _=Depends(current_admin)):
+    db = get_db()
+    await db.settings.update_one(
+        {"key": "board_filter"},
+        {"$set": {"hide_wamepata": body.hide_wamepata, "updated_at": datetime.now(timezone.utc)}},
+        upsert=True,
+    )
+    return {"ok": True, "hide_wamepata": body.hide_wamepata}
+
+
+@router.get("/users/wamepata")
+async def admin_wamepata(
+    _=Depends(current_admin),
+    limit: int = Query(500, le=2000),
+    category: Optional[str] = None,
+):
+    """Watumiaji wote walioweka has_match='amepata' — waliojaza wamepata mtu."""
+    db = get_db()
+    q: dict = {"has_match": "amepata", "status": "active", "is_admin": {"$ne": True}}
+    if category:
+        q["category"] = category
+    total = await db.users.count_documents(q)
+    users = []
+    async for u in db.users.find(q, {"password_hash": 0}).sort("created_at", -1).limit(limit):
+        st = u.get("current_station") or {}
+        dests = u.get("desired_destinations") or []
+        users.append({
+            "user_id": str(u["_id"]),
+            "full_name": u["full_name"],
+            "phone_primary": u.get("phone_primary"),
+            "category": u.get("category"),
+            "cadre_display": u.get("cadre_display"),
+            "cadre_code": u.get("cadre_code"),
+            "salary_grade": u.get("salary_grade"),
+            "employment_sector": u.get("employment_sector"),
+            "region_name": st.get("region_name"),
+            "district_name": st.get("district_name"),
+            "facility_name": st.get("facility_name"),
+            "destinations": [d.get("region_name") for d in dests if d.get("region_name")],
+            "has_match": "amepata",
+            "is_verified": bool(u.get("is_verified", False)),
+            "years_of_service": u.get("years_of_service"),
+            "created_at": u.get("created_at"),
+        })
+    return {"total": total, "users": users}

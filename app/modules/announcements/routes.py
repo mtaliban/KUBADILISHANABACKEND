@@ -5,11 +5,11 @@
 - Any user can list active announcements aimed at them and dismiss (cancel) them.
 """
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, date
 from typing import Optional
 from bson import ObjectId
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from ...db import get_db, get_sync_db
 from ...cache import cached
@@ -17,45 +17,80 @@ from ...security import current_user, current_admin
 from ...events.publisher import publish
 from ...events.topics import TOPIC_ANNOUNCEMENT
 from ...services import notify
+from ...services.sms import send_bulk_sms
 
 router = APIRouter(tags=["announcements"])
 logger = logging.getLogger(__name__)
 
 
 class AnnouncementCreate(BaseModel):
+    # Ujumbe
     title: str = Field(..., min_length=3, max_length=120)
-    message: str = Field(..., min_length=3, max_length=2000)
-    audience: str = "all"  # 'all' | 'user' | code ya idara (k.m. health, education, au mpya)
-    audiences: list[str] = Field(default_factory=list)  # multi-select: ['all'] au ['health', 'education'] au ['user']
-    target_user_id: Optional[str] = None
-    # SMS delivery — kwa namba za simu (NextSMS/WhatsApp)
-    send_sms: bool = False
-    sms_message: Optional[str] = Field(None, max_length=460)  # SMS text (hiari — default ni message)
-    link: Optional[str] = Field(None, max_length=200)  # Kiungo (link) cha kuongeza kwenye SMS
+    message: str = Field(..., min_length=3, max_length=460)
+    link: Optional[str] = Field(None, max_length=300)  # Link inayoongezwa mwishoni mwa SMS
 
-    # Njia za kutuma. app = notification ya ndani, sms = SMS ya AT.
-    # WhatsApp haitumiki kwa sasa — haipo kwenye default.
-    channels: list[str] = Field(default_factory=lambda: ["app", "sms"])
-    # Vichujio vya ziada (hiari)
-    destination_region_ids: list[int] = Field(default_factory=list)  # wanaokwenda mikoa hii
-    registered_after_days: Optional[int] = Field(None, ge=1, le=3650)  # zaidi ya siku hizi
-    registered_before_days: Optional[int] = Field(None, ge=1, le=3650)  # ndani ya siku hizi
-    link: Optional[str] = Field(None, max_length=300)
+    # Walengwa
+    audiences: list[str] = Field(default_factory=lambda: ["all"])
+    audience: str = "all"  # backward compat
+    target_user_id: Optional[str] = None
+
+    # Channels
+    channels: list[str] = Field(default_factory=lambda: ["sms"])
+
+    # ── Vichujio vya ziada (vyote ni hiari) ──────────────────────────────
+    # Mkoa wa kwenda
+    destination_region_ids: list[int] = Field(default_factory=list)
+    # Tarehe za usajili
+    registered_from: Optional[str] = Field(None, description="ISO date YYYY-MM-DD")
+    registered_to: Optional[str] = Field(None, description="ISO date YYYY-MM-DD")
+    # Hali ya kupata mwenzi
+    has_match_filter: Optional[str] = Field(None, pattern="^(hajapata|amepata|hajajibu)$")
+    # Hali ya malipo
+    is_verified_filter: Optional[bool] = None
+    # Sub-idara: sector (kwa afya) au kada maalum
+    employment_sector_filter: Optional[str] = None   # wizara_afya | tamisemi
+    cadre_codes_filter: list[str] = Field(default_factory=list)  # ["VEO","MEO"] etc.
+
+
+def _parse_date(s: str | None) -> datetime | None:
+    if not s:
+        return None
+    try:
+        d = date.fromisoformat(s)
+        return datetime(d.year, d.month, d.day, tzinfo=timezone.utc)
+    except Exception:
+        return None
 
 
 def _extra_filters(body: AnnouncementCreate) -> dict:
-    """Vichujio vya ziada: mkoa wa kwenda na muda tangu kujisajili."""
+    """Vichujio vyote vya ziada kwa MongoDB query."""
     f: dict = {}
+    # Mkoa wa kwenda
     if body.destination_region_ids:
         f["desired_destinations.region_id"] = {"$in": body.destination_region_ids}
+    # Tarehe za usajili
     created: dict = {}
-    now = datetime.now(timezone.utc)
-    if body.registered_after_days:
-        created["$lte"] = now - timedelta(days=body.registered_after_days)
-    if body.registered_before_days:
-        created["$gte"] = now - timedelta(days=body.registered_before_days)
+    dt_from = _parse_date(body.registered_from)
+    dt_to = _parse_date(body.registered_to)
+    if dt_from:
+        created["$gte"] = dt_from
+    if dt_to:
+        # Mwisho wa siku hiyo
+        created["$lte"] = dt_to.replace(hour=23, minute=59, second=59)
     if created:
         f["created_at"] = created
+    # Hali ya kupata mwenzi
+    if body.has_match_filter:
+        f["has_match"] = body.has_match_filter
+    # Hali ya malipo
+    if body.is_verified_filter is not None:
+        f["is_verified"] = body.is_verified_filter
+    # Sub-idara ya afya (wizara/tamisemi)
+    if body.employment_sector_filter:
+        f["employment_sector"] = body.employment_sector_filter
+    # Kada maalum (elimu msingi/sekondari, umma VEO/MEO, kilimo, n.k.)
+    if body.cadre_codes_filter:
+        f["cadre_code"] = {"$in": body.cadre_codes_filter}
     return f
 
 
@@ -93,29 +128,40 @@ def _announcement_text(title: str, message: str, link: str | None) -> str:
 
 
 def _broadcast(recipients: list[str], title: str, message: str, link: str | None, channels: list[str]) -> None:
-    """Tuma SMS kwa walengwa (background — ombi halisubiri)."""
-    chans = [c for c in (channels or []) if c == "sms"]
-    if not chans or not recipients:
+    """Tuma SMS bulk kwa walengwa wote kwa pamoja (background)."""
+    if "sms" not in (channels or []) or not recipients:
         return
     db = get_sync_db()
     text = _announcement_text(title, message, link)
-    sent: dict[str, int] = {}
+    # Chukua namba zote kwa ombi moja badala ya moja moja
+    oids = []
     for uid in recipients:
         try:
-            u = db.users.find_one({"_id": ObjectId(uid)}, {"phone_primary": 1, "phone_whatsapp": 1, "full_name": 1})
-            if not u:
-                continue
-            used = notify.dispatch(u, text, chans, sms_limit=480)
-            if used:
-                sent[used] = sent.get(used, 0) + 1
+            oids.append(ObjectId(uid))
         except Exception:
             continue
-    logger.info("Tangazo '%s' limetumwa: %s", title, sent)
+    phones = []
+    for u in db.users.find({"_id": {"$in": oids}}, {"phone_primary": 1}):
+        p = (u.get("phone_primary") or "").strip()
+        if p:
+            phones.append(p)
+    if not phones:
+        return
+    sent = send_bulk_sms(phones, text[:480])
+    logger.info("Tangazo '%s' limetumwa kwa SMS: %d/%d", title, sent, len(phones))
+
+
+@router.post("/admin/announcements/preview", tags=["admin"])
+async def preview_announcement(body: AnnouncementCreate, _=Depends(current_admin)):
+    """Hesabu wangapi watakapata SMS bila kutuma — preview ya walengwa."""
+    db = get_db()
+    recipients = await _resolve_recipients(db, body)
+    return {"count": len(recipients)}
 
 
 @router.post("/admin/announcements", tags=["admin"])
 async def send_announcement(body: AnnouncementCreate, background: BackgroundTasks, admin=Depends(current_admin)):
-    """Admin sends a tangazo to all users / a category / a single user."""
+    """Tuma SMS kwa walengwa wote wanaofaa."""
     db = get_db()
     recipients = await _resolve_recipients(db, body)
     now = datetime.now(timezone.utc)
@@ -123,19 +169,24 @@ async def send_announcement(body: AnnouncementCreate, background: BackgroundTask
         [body.audience] if body.audience else ["all"])
     if "all" in aud_store:
         aud_store = ["all"]
-    doc_audience = body.audience if body.audience == "user" else (
+    doc_audience = "user" if body.audience == "user" else (
         aud_store[0] if len(aud_store) == 1 else "all")
     doc = {
         "title": body.title.strip(),
         "message": body.message.strip(),
+        "link": body.link,
         "audience": doc_audience,
         "audiences": aud_store,
         "target_user_id": body.target_user_id,
         "channels": notify.normalise_channels(body.channels),
+        # Vichujio vilivyotumiwa
         "destination_region_ids": body.destination_region_ids,
-        "registered_after_days": body.registered_after_days,
-        "registered_before_days": body.registered_before_days,
-        "link": body.link,
+        "registered_from": body.registered_from,
+        "registered_to": body.registered_to,
+        "has_match_filter": body.has_match_filter,
+        "is_verified_filter": body.is_verified_filter,
+        "employment_sector_filter": body.employment_sector_filter,
+        "cadre_codes_filter": body.cadre_codes_filter,
         "recipient_ids": recipients,
         "recipient_count": len(recipients),
         "created_by": str(admin["_id"]),
@@ -144,32 +195,19 @@ async def send_announcement(body: AnnouncementCreate, background: BackgroundTask
         "active": True,
         "dismissed_by": [],
     }
-    # Ongeza SMS fields kwenye document
-    if body.send_sms:
-        doc["send_sms"] = True
-        doc["sms_message"] = (body.sms_message or body.message)[:460]
-        doc["link"] = body.link or None
     res = await db.announcements.insert_one(doc)
     ann_id = str(res.inserted_id)
-    # Event-driven: one MQTT event per recipient → subscriber notifies each user
-    base = {
-        "event": "announcement.new",
-        "announcement_id": ann_id,
-        "title": doc["title"],
-        "message": doc["message"],
-        "audience": doc["audience"],
-        "created_at": now.isoformat(),
-    }
     for uid in recipients:
-        publish(f"{TOPIC_ANNOUNCEMENT}/{uid}", {**base, "user_id": uid})
-    # SMS zinatumwa nyuma (background) — ombi halisubiri.
-    sms_sent = 0
+        publish(f"{TOPIC_ANNOUNCEMENT}/{uid}", {
+            "event": "announcement.new", "announcement_id": ann_id,
+            "title": doc["title"], "message": doc["message"],
+            "audience": doc["audience"], "created_at": now.isoformat(), "user_id": uid,
+        })
     background.add_task(_broadcast, recipients, doc["title"], doc["message"], doc["link"], doc["channels"])
 
     return {
         "announcement_id": ann_id,
         "sent_to": len(recipients),
-        "sms_sent": sms_sent,
         "audience": doc_audience,
         "audiences": aud_store,
         "channels": doc["channels"],
@@ -310,10 +348,17 @@ async def resend_announcement(announcement_id: str, background: BackgroundTasks,
     }
 
 
+@router.delete("/admin/announcements", tags=["admin"])
+async def delete_all_announcements(_=Depends(current_admin)):
+    """Futa matangazo YOTE kwenye database."""
+    db = get_db()
+    r = await db.announcements.delete_many({})
+    return {"ok": True, "deleted": r.deleted_count}
+
+
 @router.delete("/admin/announcements/{announcement_id}", tags=["admin"])
 async def delete_announcement(announcement_id: str, _=Depends(current_admin)):
-    """Futa tangazo (CRUD) — halionekani tena kwenye orodha ya admin wala
-    kwa watumiaji (dismissed pia)."""
+    """Futa tangazo moja."""
     db = get_db()
     r = await db.announcements.delete_one({"_id": ObjectId(announcement_id)})
     if not r.deleted_count:

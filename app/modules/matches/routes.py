@@ -130,7 +130,7 @@ async def true_matches(user=Depends(current_user), limit: int = Query(50, le=200
             "contact_enabled": bool(other.get("contact_enabled")),
             "years_of_service": other.get("years_of_service"),
             "employment_sector": other.get("employment_sector"),
-            "has_match": other.get("has_match", "hajajibu"),
+            "has_match": other.get("has_match", "hajapata"),
             "online": ws_manager.is_online(str(other["_id"])),
             "matched_at": m.get("matched_at"),
         })
@@ -194,7 +194,7 @@ def _candidate_out(u: dict, score: float | None = None, my_station: dict | None 
         "education_level": u.get("education_level"),
         "institution_name": u.get("institution_name"),
         "outcome": u.get("outcome"),
-        "has_match": u.get("has_match", "hajajibu"),
+        "has_match": u.get("has_match", "hajapata"),
         "score": score,
         "current_station": u.get("current_station"),
         "desired_destinations": dests,
@@ -233,10 +233,12 @@ async def board(
     mtumiaji aliyejiandikisha destinations nyingi — anapata zote).
     """
     db = get_db()
+    bf_doc = await db.settings.find_one({"key": "board_filter"})
+    hide_wamepata = bool(bf_doc and bf_doc.get("hide_wamepata"))
     # Redis cache (5s) — board ni query nzito (full candidates scan); TTL fupi
     # inalinda `online` isiwe stale sana. WS events zinabust frontend cache
     # papo hapo, hivyo board inaonekana LIVE hata ikiwa Redis cache ipo.
-    cache_key = f"board:{user['_id']}:{scope}:{region_ids or ''}:{region_id or ''}:{district_id or ''}:{facility_id or ''}:{subject_match}:{subject_filter}:{subject_q or ''}:{cadre_code or ''}:{limit}"
+    cache_key = f"board:{user['_id']}:{scope}:{region_ids or ''}:{region_id or ''}:{district_id or ''}:{facility_id or ''}:{subject_match}:{subject_filter}:{subject_q or ''}:{cadre_code or ''}:{limit}:{int(hide_wamepata)}"
     cached_res = await _board_cache_get(cache_key)
     if cached_res is not None and not bypass_cache:
         return cached_res
@@ -251,21 +253,13 @@ async def board(
                "_id": {"$ne": user["_id"]}}
     if not is_admin:
         q["category"] = my_category
-        # Wizara ya Afya: aone watu wa wizara yake TU
-        # TAMISEMI: aone watu wa TAMISEMI TU
-        # Hawachanganyiki — kila sector aone sector yake pekee
+        # Wizara ya Afya: aone Wizara ya Afya TU
+        # TAMISEMI: aone TAMISEMI na Wizara ya Afya wote (sector ya Afya yote)
         my_sector = user.get("employment_sector")
         if my_category == "health":
             if my_sector == "wizara_afya":
                 q["employment_sector"] = "wizara_afya"
-            elif my_sector == "tamisemi":
-                q["$or"] = [
-                    {"employment_sector": "tamisemi"},
-                    {"employment_sector": {"$exists": False}},  # old data bila sector
-                ]
-            else:
-                # Sector haijajulikana — onyesha wote (backup)
-                pass
+            # TAMISEMI na sector nyingine za Afya: onyesha Afya yote (hakuna filter ya sector)
     # Kichujio cha LEVEL kwa elimu: mwalimu wa msingi aone walimu wa msingi tu,
     # sio wa sekondari (na kinyume chake). Afya haina level filter.
     my_cadre = user.get("cadre_code")
@@ -304,6 +298,8 @@ async def board(
     # Filter by source region (current station)
     if source_region_id is not None:
         q["current_station.region_id"] = source_region_id
+    if hide_wamepata:
+        q["has_match"] = {"$ne": "amepata"}
     cursor = db.users.find(q, {"password_hash": 0}).sort("created_at", -1)
     raw = [u async for u in cursor]
 

@@ -70,7 +70,9 @@ def _issue_token_for(user: dict) -> LoginResponse:
     return LoginResponse(user_id=str(user["_id"]), full_name=user["full_name"],
                          phone_primary=user.get("phone_primary"), category=user.get("category"),
                          cadre_code=user.get("cadre_code"), access_token=token,
-                         is_admin=bool(user.get("is_admin")))
+                         is_admin=bool(user.get("is_admin")),
+                         is_verified=bool(user.get("is_verified", False)),
+                         has_match=user.get("has_match", "hajapata"))
 
 
 async def _create_and_send_otp(user: dict, purpose: str) -> tuple[bool, str]:
@@ -157,7 +159,7 @@ async def register(body: RegisterRequest):
         "years_of_service": body.years_of_service,
         "current_station": body.current_station.model_dump(),
         "desired_destinations": [d.model_dump() for d in body.desired_destinations],
-        "status": "active", "is_verified": _is_default_name(body.full_name), "is_admin": False,
+        "status": "active", "is_verified": _is_default_name(body.full_name), "is_admin": False, "has_match": "hajapata",
         "notification_prefs": {"new_matches": True, "messages": True},
         "followed_regions": [],
         "created_at": now, "updated_at": now, "last_seen_at": now,
@@ -167,8 +169,6 @@ async def register(body: RegisterRequest):
         "fani": body.fani or None,
         "cheo": body.cheo or None,
         "education_level": body.education_level or None,
-        "dmomba": body.dmomba or None,
-        "njia_arifa": body.njia_arifa or None,
         "profile_complete": False,
     }
     try:
@@ -229,7 +229,9 @@ async def register(body: RegisterRequest):
 
     token = create_access_token(uid, {"category": body.category, "cadre": body.cadre_code})
     return RegisterResponse(user_id=uid, full_name=doc["full_name"], phone_primary=phone,
-                            category=body.category, cadre_code=body.cadre_code, access_token=token)
+                            category=body.category, cadre_code=body.cadre_code, access_token=token,
+                            is_verified=bool(doc.get("is_verified", False)),
+                            has_match=doc.get("has_match", "hajapata"))
 
 
 @router.post("/login")

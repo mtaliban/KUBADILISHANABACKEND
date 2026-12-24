@@ -34,6 +34,7 @@ class UpdateProfileRequest(BaseModel):
     institution: Optional[str] = None           # jina la chuo alichosoma
     institution_name: Optional[str] = None      # jina la kituo cha kazi (kwa elimu ya juu)
     institution_category: Optional[str] = None  # "university","college","veta","nactvet","secondary","primary"
+    years_of_service: Optional[int] = Field(None, ge=1, le=50)
 
 
 class UpdateStationRequest(BaseModel):
@@ -91,13 +92,11 @@ def _to_response(user: dict):
         "outcome": user.get("outcome"),          # "got_transfer" | "found_partner" | "transferred" | null
         "outcome_at": user.get("outcome_at"),
         "profile_complete": user.get("profile_complete", False),
-        "has_match": user.get("has_match", "hajajibu"),  # "amepata" | "hajapata" | "hajajibu"
+        "has_match": user.get("has_match", "hajapata"),
         "years_of_service": user.get("years_of_service"),
         "employment_sector": user.get("employment_sector"),
         "sector": user.get("sector"),
         "salary_scheme": user.get("salary_scheme"),
-        "dmomba": user.get("dmomba"),            # "Me" | "Mke/Mume" | "Mzazi" | "Ndugu" | "Mwingine"
-        "njia_arifa": user.get("njia_arifa"),    # "SMS" | "WhatsApp"
         "created_at": user.get("created_at"),
     }
 
@@ -157,6 +156,8 @@ async def update_me(body: UpdateProfileRequest, user=Depends(current_user)):
         val = getattr(body, field, None)
         if val is not None:
             updates[field] = val.strip() if isinstance(val, str) else val
+    if body.years_of_service is not None:
+        updates["years_of_service"] = body.years_of_service
     if updates:
         updates["updated_at"] = datetime.now(timezone.utc)
         await db.users.update_one({"_id": user["_id"]}, {"$set": updates})
@@ -384,3 +385,34 @@ async def set_outcome(body: OutcomeRequest, user=Depends(current_user)):
 @router.get("/me/profile-complete")
 async def get_profile_complete(user=Depends(current_user)):
     return {"profile_complete": user.get("profile_complete", False)}
+
+
+@router.get("/me/needs-prompt")
+async def needs_prompt(user=Depends(current_user)):
+    """Angalia kama mtumiaji anahitaji kujaza au kujibu swali akiingia."""
+    db = get_db()
+    # 1. Profile gate
+    gate_doc = await db.settings.find_one({"key": "profile_gate"})
+    gate_enabled = bool(gate_doc.get("enabled", False)) if gate_doc else False
+    missing_fields: list[str] = []
+    if gate_enabled and not user.get("is_admin"):
+        if not user.get("salary_grade"):
+            missing_fields.append("salary_grade")
+        if not user.get("years_of_service"):
+            missing_fields.append("years_of_service")
+        cat = user.get("category", "")
+        if cat in ("education", "tcu", "nactvet", "veta") and not user.get("education_level"):
+            missing_fields.append("education_level")
+    # 2. has_match prompt
+    hmp_doc = await db.settings.find_one({"key": "has_match_prompt"})
+    hmp_enabled = bool(hmp_doc.get("enabled", False)) if hmp_doc else False
+    needs_has_match = (
+        hmp_enabled
+        and not user.get("is_admin")
+        and user.get("has_match") in ("hajapata", "hajajibu")
+    )
+    return {
+        "needs_profile_completion": bool(missing_fields),
+        "needs_has_match_prompt": needs_has_match,
+        "missing_fields": missing_fields,
+    }
