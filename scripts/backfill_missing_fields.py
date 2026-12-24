@@ -363,9 +363,23 @@ print(f"Watumiaji wanaohitaji update: {len(users)}")
 scheme_counts: dict[str, int] = {}
 updated = 0
 
+KILIMO_CADRES = [
+    "AFISA_KILIMO", "AFISA_MIFUGO", "BVM", "AFISA_UVUVI",
+    "AFISA_USHIRIKA", "MHANDISI_KILIMO", "AFISA_MAZINGIRA", "MTAALAMU_MBEGU",
+]
+
 for u in users:
     patch: dict = {}
-    cadre_code = u.get("cadre_code", "")
+    cadre_code = u.get("cadre_code") or ""
+
+    # Kilimo bila cadre_code — weka moja kwa random
+    cat = u.get("category") or ""
+    if not cadre_code and (
+        cat == "kilimo" or "kilimo" in cat.lower() or "agri" in cat.lower()
+    ):
+        cadre_code = random.choice(KILIMO_CADRES)
+        patch["cadre_code"] = cadre_code
+
     scheme = scheme_for(u, cadres_map)
     scheme_counts[scheme] = scheme_counts.get(scheme, 0) + 1
 
