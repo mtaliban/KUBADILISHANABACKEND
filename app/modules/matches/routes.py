@@ -252,17 +252,21 @@ async def board(
     q: dict = {"status": "active", "is_admin": {"$ne": True},
                "_id": {"$ne": user["_id"]}}
     if not is_admin:
-        q["category"] = my_category
-        # Wizara ya Afya: aone Wizara ya Afya TU
-        # TAMISEMI: aone TAMISEMI na Wizara ya Afya wote (sector ya Afya yote)
+        # utawala (legacy) na watumishi_wa_umma ni idara moja — wanaonana pamoja
+        if my_category in ("watumishi_wa_umma", "utawala"):
+            q["category"] = {"$in": ["watumishi_wa_umma", "utawala"]}
+        else:
+            q["category"] = my_category
+        # Afya: Wizara ya Afya aone Wizara ya Afya TU; TAMISEMI aone TAMISEMI TU
         my_sector = user.get("employment_sector")
         if my_category == "health":
             if my_sector == "wizara_afya":
                 q["employment_sector"] = "wizara_afya"
             elif my_sector == "tamisemi":
                 q["employment_sector"] = "tamisemi"
-    # Kichujio cha LEVEL kwa elimu: mwalimu wa msingi aone walimu wa msingi tu,
-    # sio wa sekondari (na kinyume chake). Afya haina level filter.
+    # Kichujio cha LEVEL/CADRE kwa elimu:
+    # - Mwalimu wa Msingi → aone Msingi tu; Sekondari → Sekondari tu (level filter)
+    # - Kada bila level (mf. Lab Tech) → aone kada yake moja kwa moja tu
     my_cadre = user.get("cadre_code")
     if my_cadre and my_category == "education":
         my_cadre_doc = await db.cadres.find_one({"code": my_cadre})
@@ -271,6 +275,9 @@ async def board(
             level_codes = [c["code"] async for c in db.cadres.find({"category": my_category, "level": my_level})]
             if level_codes:
                 q["cadre_code"] = {"$in": level_codes}
+        else:
+            # Hana level (mf. Lab Tech, Mratibu) — aone kada yake tu
+            q["cadre_code"] = my_cadre
     region_filter: list[int] = []
     if region_ids:
         region_filter = [int(x) for x in region_ids.split(",") if x.strip().lstrip("-").isdigit()]

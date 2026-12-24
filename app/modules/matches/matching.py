@@ -3,6 +3,15 @@ and both stations satisfy at least one of the other's desired destinations."""
 from datetime import datetime, timezone
 from typing import Iterable
 
+# Legacy "utawala" na "watumishi_wa_umma" ni idara moja — treat kama sawa
+_UMMA = {"watumishi_wa_umma", "utawala"}
+
+
+def _same_category(cat_a: str, cat_b: str) -> bool:
+    if cat_a == cat_b:
+        return True
+    return cat_a in _UMMA and cat_b in _UMMA
+
 
 def _station_satisfies_destination(st: dict, d: dict) -> bool:
     """SCORE precision: je destination d inatimizwa NA KWELI na station st
@@ -30,7 +39,7 @@ def _any_in_region(st: dict, dests: Iterable[dict]) -> bool:
 
 
 def match_score(a: dict, b: dict) -> float:
-    if a["category"] != b["category"]:
+    if not _same_category(a.get("category", ""), b.get("category", "")):
         return 0.0
     if a["cadre_code"] != b["cadre_code"]:
         return 0.0
@@ -58,8 +67,10 @@ def match_score(a: dict, b: dict) -> float:
 
 
 async def find_matches_for_user(db, user: dict) -> list[dict]:
-    q = {"_id": {"$ne": user["_id"]}, "category": user["category"],
-         "cadre_code": user["cadre_code"], "status": "active"}
+    cat = user.get("category", "")
+    cat_q = {"$in": list(_UMMA)} if cat in _UMMA else cat
+    q = {"_id": {"$ne": user["_id"]}, "category": cat_q,
+         "cadre_code": user.get("cadre_code"), "status": "active"}
     out = []
     async for c in db.users.find(q):
         s = match_score(user, c)
