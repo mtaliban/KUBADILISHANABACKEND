@@ -30,7 +30,7 @@ class AnnouncementCreate(BaseModel):
     link: Optional[str] = Field(None, max_length=300)  # Link inayoongezwa mwishoni mwa SMS
 
     # Walengwa
-    audiences: list[str] = Field(default_factory=lambda: ["all"])
+    audiences: list[str] = Field(default_factory=list)
     audience: str = "all"  # backward compat
     target_user_id: Optional[str] = None
 
@@ -129,7 +129,8 @@ def _announcement_text(title: str, message: str, link: str | None) -> str:
 
 def _broadcast(recipients: list[str], title: str, message: str, link: str | None, channels: list[str]) -> None:
     """Tuma SMS bulk kwa walengwa wote kwa pamoja (background)."""
-    if "sms" not in (channels or []) or not recipients:
+    from ...services.sms import sms_enabled
+    if "sms" not in (channels or []) or not recipients or not sms_enabled():
         return
     db = get_sync_db()
     text = _announcement_text(title, message, link)

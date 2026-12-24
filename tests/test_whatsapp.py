@@ -87,7 +87,7 @@ def test_notify_user_uses_sms_only(monkeypatch):
     wa_calls = []
     monkeypatch.setattr(wa_mod, "send_whatsapp", lambda *a, **k: wa_calls.append(a) or True)
     sms_calls = []
-    monkeypatch.setattr(sms_mod, "_post", lambda numbers, message, limit=160: sms_calls.append(numbers) or _ok_sms_response(numbers))
+    monkeypatch.setattr(sms_mod, "_post_bulk", lambda numbers, message: sms_calls.append(numbers) or _ok_sms_response(numbers))
 
     sms_mod.notify_user("0763795801", "Habari")
 

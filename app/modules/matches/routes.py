@@ -259,7 +259,8 @@ async def board(
         if my_category == "health":
             if my_sector == "wizara_afya":
                 q["employment_sector"] = "wizara_afya"
-            # TAMISEMI na sector nyingine za Afya: onyesha Afya yote (hakuna filter ya sector)
+            elif my_sector == "tamisemi":
+                q["employment_sector"] = "tamisemi"
     # Kichujio cha LEVEL kwa elimu: mwalimu wa msingi aone walimu wa msingi tu,
     # sio wa sekondari (na kinyume chake). Afya haina level filter.
     my_cadre = user.get("cadre_code")

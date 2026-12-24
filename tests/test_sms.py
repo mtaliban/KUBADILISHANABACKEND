@@ -63,14 +63,14 @@ def test_phone_normalization():
     assert sms_mod._normalize_phone("123") is None
 
 
-def test_send_sms_sends_form_with_sender(monkeypatch):
-    """Ombi linapaswa kuwa form-encoded, na `from` ipo daima."""
+def test_send_sms_sends_json_to_bulk_endpoint(monkeypatch):
+    """Ombi linapaswa kuwa JSON kwa /version1/messaging/bulk, na senderId ipo daima."""
     monkeypatch.setattr(settings, "at_api_key", "atsk_test")
     captured = {}
 
-    def fake_post(url, data=None, headers=None, **kwargs):
+    def fake_post(url, json=None, headers=None, **kwargs):
         captured["url"] = url
-        captured["data"] = data
+        captured["json"] = json
         captured["headers"] = headers
         return _fake_response(200, _ok_body())
 
@@ -83,17 +83,17 @@ def test_send_sms_sends_form_with_sender(monkeypatch):
     )())
 
     assert sms_mod.send_sms("0763795801", "Habari") is True
-    assert captured["url"].endswith("/version1/messaging")
+    assert captured["url"].endswith("/version1/messaging/bulk")
     assert captured["headers"]["apiKey"] == "atsk_test"
-    assert captured["data"]["to"] == "+255763795801"
-    assert captured["data"]["from"] == "KUBADPORTAL"
-    assert captured["data"]["username"] == "Kubdportal"
+    assert captured["json"]["phoneNumbers"] == ["+255763795801"]
+    assert captured["json"]["senderId"] == "KUBADPORTAL"
+    assert captured["json"]["username"] == "Kubdportal"
 
 
 def test_send_sms_accepts_http_201(monkeypatch):
     """AT hurudisha 201 kwa SMS iliyopokelewa."""
     monkeypatch.setattr(settings, "at_api_key", "atsk_test")
-    monkeypatch.setattr(sms_mod, "_post", lambda numbers, message, limit=160: _fake_response(201, _ok_body()))
+    monkeypatch.setattr(sms_mod, "_post_bulk", lambda numbers, message: _fake_response(201, _ok_body()))
     assert sms_mod.send_sms("0763795801", "Habari") is True
 
 
@@ -101,13 +101,13 @@ def test_send_sms_rejected_returns_false(monkeypatch):
     """InvalidSenderId → False, siyo exception."""
     monkeypatch.setattr(settings, "at_api_key", "atsk_test")
     body = {"SMSMessageData": {"Message": "InvalidSenderId", "Recipients": []}}
-    monkeypatch.setattr(sms_mod, "_post", lambda numbers, message, limit=160: _fake_response(200, body))
+    monkeypatch.setattr(sms_mod, "_post_bulk", lambda numbers, message: _fake_response(200, body))
     assert sms_mod.send_sms("0763795801", "Habari") is False
 
 
 def test_send_sms_http_error_returns_false(monkeypatch):
     monkeypatch.setattr(settings, "at_api_key", "atsk_test")
-    monkeypatch.setattr(sms_mod, "_post", lambda numbers, message, limit=160: _fake_response(401, {"errorMessage": "The supplied authentication is invalid"}))
+    monkeypatch.setattr(sms_mod, "_post_bulk", lambda numbers, message: _fake_response(401, {"errorMessage": "The supplied authentication is invalid"}))
     assert sms_mod.send_sms("0763795801", "Habari") is False
 
 
@@ -132,12 +132,12 @@ def test_send_bulk_sms_counts_recipients(monkeypatch):
             ],
         }
     }
-    monkeypatch.setattr(sms_mod, "_post", lambda numbers, message, limit=160: _fake_response(201, body))
+    monkeypatch.setattr(sms_mod, "_post_bulk", lambda numbers, message: _fake_response(201, body))
     assert sms_mod.send_bulk_sms(["0795724383", "0625607088"], "Habari") == 2
 
 
 def test_notify_user_uses_sms(monkeypatch):
     """notify_user hutuma SMS pekee — WhatsApp haitumiki."""
     monkeypatch.setattr(settings, "at_api_key", "atsk_test")
-    monkeypatch.setattr(sms_mod, "_post", lambda numbers, message, limit=160: _fake_response(200, _ok_body()))
+    monkeypatch.setattr(sms_mod, "_post_bulk", lambda numbers, message: _fake_response(200, _ok_body()))
     assert sms_mod.notify_user("0763795801", "Habari") is None
