@@ -287,24 +287,51 @@ async def recently_active(_=Depends(current_user), minutes: int = Query(60), lim
 async def waliopata(
     user=Depends(current_user),
     category: Optional[str] = Query(None),
-    cadre_code: Optional[str] = Query(None),
+    employment_sector_filter: Optional[str] = Query(None),
+    cadre_codes_filter: Optional[str] = Query(None),  # comma-separated: "TEACHER_PRIMARY,TEACHER_SECONDARY"
     region_id: Optional[int] = Query(None),
     district_id: Optional[int] = Query(None),
+    registered_from: Optional[str] = Query(None),  # ISO date YYYY-MM-DD
+    registered_to: Optional[str] = Query(None),    # ISO date YYYY-MM-DD
+    is_verified_filter: Optional[bool] = Query(None),
     q: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     limit: int = Query(50, le=200),
 ):
     """Watumiaji wote ambao wamepata mwenzi wa kubadilishana (has_match=amepata)."""
     db = get_db()
+    from datetime import date as _date
     filt: dict = {"status": "active", "has_match": "amepata"}
     if category:
         filt["category"] = category
-    if cadre_code:
-        filt["cadre_code"] = cadre_code.upper()
+    if employment_sector_filter:
+        filt["employment_sector"] = employment_sector_filter
+    if cadre_codes_filter:
+        codes = [c.upper().strip() for c in cadre_codes_filter.split(',') if c.strip()]
+        if codes:
+            filt["cadre_code"] = {"$in": codes}
     if region_id:
         filt["current_station.region_id"] = region_id
     if district_id:
         filt["current_station.district_id"] = district_id
+    if registered_from or registered_to:
+        created: dict = {}
+        if registered_from:
+            try:
+                d = _date.fromisoformat(registered_from)
+                created["$gte"] = datetime(d.year, d.month, d.day, tzinfo=timezone.utc)
+            except Exception:
+                pass
+        if registered_to:
+            try:
+                d = _date.fromisoformat(registered_to)
+                created["$lte"] = datetime(d.year, d.month, d.day, 23, 59, 59, tzinfo=timezone.utc)
+            except Exception:
+                pass
+        if created:
+            filt["created_at"] = created
+    if is_verified_filter is not None:
+        filt["is_verified"] = is_verified_filter
     if q:
         import re
         esc = re.escape(q)

@@ -38,8 +38,19 @@ class CallLogRequest(BaseModel):
 
 
 class ContactSmsPreviewRequest(BaseModel):
+    # Kipindi — shortcuts (custom dates hushinda shortcut)
     period: str = Field("all", pattern="^(all|today|yesterday|this_week|this_month)$")
+    date_from: Optional[str] = None   # ISO date YYYY-MM-DD
+    date_to: Optional[str] = None     # ISO date YYYY-MM-DD
+    # Lengo — nani wa kujumuisha
+    lengo: str = Field("both", pattern="^(both|senders|receivers)$")
     contact_type: Optional[str] = Field(None, pattern="^(call|sms|whatsapp)$")
+    # Vichujio vya watumiaji
+    category: Optional[str] = None           # health|education|kilimo|utawala|tcu|nactvet|veta
+    employment_sector_filter: Optional[str] = None   # wizara_afya|tamisemi
+    cadre_codes_filter: Optional[str] = None  # comma-separated cadre codes
+    has_match_filter: Optional[str] = Field(None, pattern="^(hajapata|amepata|hajajibu)$")
+    is_verified_filter: Optional[bool] = None
 
 
 class ContactSmsSendRequest(ContactSmsPreviewRequest):
@@ -147,9 +158,25 @@ async def admin_contact_activity(_=Depends(current_admin), limit: int = Query(10
     return {"count": len(results), "contacts": results}
 
 
-def _period_filter(period: str) -> dict:
-    """Rejesha filter ya MongoDB kwa `initiated_at` kulingana na kipindi."""
+def _period_filter(period: str, date_from: Optional[str] = None, date_to: Optional[str] = None) -> dict:
+    """Rejesha filter ya MongoDB kwa `initiated_at`. Custom dates hushinda shortcut."""
+    from datetime import date as _date
     now = datetime.now(timezone.utc)
+    if date_from or date_to:
+        created: dict = {}
+        if date_from:
+            try:
+                d = _date.fromisoformat(date_from)
+                created["$gte"] = datetime(d.year, d.month, d.day, tzinfo=timezone.utc)
+            except Exception:
+                pass
+        if date_to:
+            try:
+                d = _date.fromisoformat(date_to)
+                created["$lte"] = datetime(d.year, d.month, d.day, 23, 59, 59, tzinfo=timezone.utc)
+            except Exception:
+                pass
+        return {"initiated_at": created} if created else {}
     if period == "today":
         start = now.replace(hour=0, minute=0, second=0, microsecond=0)
         return {"initiated_at": {"$gte": start}}
@@ -166,24 +193,43 @@ def _period_filter(period: str) -> dict:
     return {}  # all — hakuna filter
 
 
-async def _contacts_phones(db, period: str, contact_type: Optional[str]) -> tuple[list[str], int]:
-    """Pata namba za simu za watumiaji wa kipekee waliofanya mawasiliano katika kipindi.
+async def _contacts_phones(db, body: ContactSmsPreviewRequest) -> tuple[list[str], int]:
+    """Pata namba za simu za watumiaji waliofanya mawasiliano kwa vichujio.
     Rejesha (phones, unique_user_count)."""
-    query: dict = _period_filter(period)
-    if contact_type:
-        query["contact_type"] = contact_type
-    # Pata from_user_id za kipekee
+    query: dict = _period_filter(body.period, body.date_from, body.date_to)
+    if body.contact_type:
+        query["contact_type"] = body.contact_type
+    # Pata user IDs kulingana na lengo (watumaji/wapokeaji/wote)
     unique_user_ids: set[str] = set()
-    async for c in db.call_logs.find(query, {"from_user_id": 1}):
-        uid = c.get("from_user_id")
-        if uid:
-            unique_user_ids.add(uid)
+    if body.lengo != "receivers":
+        async for c in db.call_logs.find(query, {"from_user_id": 1}):
+            uid = c.get("from_user_id")
+            if uid:
+                unique_user_ids.add(uid)
+    if body.lengo != "senders":
+        async for c in db.call_logs.find(query, {"to_user_id": 1}):
+            uid = c.get("to_user_id")
+            if uid:
+                unique_user_ids.add(uid)
     if not unique_user_ids:
         return [], 0
-    # Angalia namba zao za simu
     oids = [oid for uid in unique_user_ids if (oid := _try_oid(uid)) is not None]
+    # Angalia namba za simu + apply user-level filters
+    user_filter: dict = {"_id": {"$in": oids}}
+    if body.category:
+        user_filter["category"] = body.category
+    if body.employment_sector_filter:
+        user_filter["employment_sector"] = body.employment_sector_filter
+    if body.cadre_codes_filter:
+        codes = [c.upper().strip() for c in body.cadre_codes_filter.split(',') if c.strip()]
+        if codes:
+            user_filter["cadre_code"] = {"$in": codes}
+    if body.has_match_filter:
+        user_filter["has_match"] = body.has_match_filter
+    if body.is_verified_filter is not None:
+        user_filter["is_verified"] = body.is_verified_filter
     phones: list[str] = []
-    async for u in db.users.find({"_id": {"$in": oids}}, {"phone_primary": 1}):
+    async for u in db.users.find(user_filter, {"phone_primary": 1}):
         p = (u.get("phone_primary") or "").strip()
         if p:
             phones.append(p)
@@ -194,7 +240,7 @@ async def _contacts_phones(db, period: str, contact_type: Optional[str]) -> tupl
 async def contacts_sms_preview(body: ContactSmsPreviewRequest, _=Depends(current_admin)):
     """Preview: angalia wangapi watakapata SMS bila kutuma."""
     db = get_db()
-    phones, user_count = await _contacts_phones(db, body.period, body.contact_type)
+    phones, user_count = await _contacts_phones(db, body)
     return {"count": user_count, "phone_count": len(phones)}
 
 
@@ -207,7 +253,7 @@ async def contacts_sms_send(body: ContactSmsSendRequest, _=Depends(current_admin
         balance = get_at_balance()
         if balance is not None and balance <= 0:
             raise HTTPException(402, f"Salio la Africa's Talking haitoshi (USD {balance:.2f}). Tia salio kwanza kabla ya kutuma SMS.")
-    phones, user_count = await _contacts_phones(db, body.period, body.contact_type)
+    phones, user_count = await _contacts_phones(db, body)
     if not phones:
         return {"sent": 0, "recipients": user_count}
     text = f"{body.message}\n{body.link}" if body.link else body.message
