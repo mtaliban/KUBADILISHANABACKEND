@@ -44,6 +44,9 @@ TOPIC_DATA_HIGHER_ED_CHANGED      = "kv/data/higher_ed_changed"
 TOPIC_DATA_VETA_TRADES_CHANGED    = "kv/data/veta_trades_changed"
 TOPIC_DATA_EDUCATION_LEVELS_CHANGED = "kv/data/education_levels_changed"
 
+# System settings changes (admin akibadilisha mipangilio ya mfumo)
+TOPIC_SETTINGS_CHANGED = "kv/settings/changed"
+
 # Analytics
 TOPIC_PAGE_VIEWED = "kv/page/viewed"
 

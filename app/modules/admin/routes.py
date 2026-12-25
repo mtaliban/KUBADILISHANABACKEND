@@ -19,7 +19,7 @@ from ...config import settings
 from ...db import get_db
 from ...events.publisher import publish
 from ...events.topics import (
-    TOPIC_USER_REGISTERED, TOPIC_USER_UPDATED_BY_ADMIN, TOPIC_USER_DELETED,
+    TOPIC_USER_REGISTERED, TOPIC_USER_UPDATED_BY_ADMIN, TOPIC_USER_DELETED, TOPIC_SETTINGS_CHANGED,
     TOPIC_USER_ADMIN_CHANGED, TOPIC_PAGE_VIEWED, TOPIC_USER_PASSWORD_RESET_REQUESTED,
     TOPIC_DATA_DEPARTMENTS_CHANGED, TOPIC_DATA_SUBJECTS_CHANGED, TOPIC_DATA_CADRES_CHANGED,
     TOPIC_DATA_REGIONS_CHANGED, TOPIC_DATA_DISTRICTS_CHANGED,
@@ -3138,6 +3138,13 @@ async def update_contact_settings(body: ContactSettings, admin=Depends(current_a
         {"$set": {"require_payment": body.require_payment, "contact_price": body.contact_price, "updated_at": datetime.now(timezone.utc)}},
         upsert=True,
     )
+    # Broadcast kwa wote — DashboardBoard itasasisha contact_price PAPO HAPO
+    publish(TOPIC_SETTINGS_CHANGED, {
+        "event": "settings.changed",
+        "setting": "contact",
+        "require_payment": body.require_payment,
+        "contact_price": body.contact_price,
+    })
     return {"ok": True, "require_payment": body.require_payment, "contact_price": body.contact_price}
 
 
