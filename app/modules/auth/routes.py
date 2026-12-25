@@ -334,6 +334,7 @@ async def me(user=Depends(current_user)):
         "contact_enabled": user.get("contact_enabled", False),
         "require_payment_for_contact": require_payment,
         "contact_price": contact_price,
+        "has_match": user.get("has_match", "hajapata"),
     }
 
 

@@ -88,28 +88,47 @@ async def admin_contact_activity(_=Depends(current_admin), limit: int = Query(10
     Real-time — inajirefresh kupitia SSE/WS event (contact.activity).
     Kila row inaonyesha: nani aliwasiliana na nani, aina ya mawasiliano, na wakati."""
     db = get_db()
+    _FIELDS = {
+        "full_name": 1, "phone_primary": 1, "category": 1,
+        "cadre_code": 1, "cadre_display": 1,
+        "current_station": 1, "desired_destinations": 1,
+        "salary_grade": 1, "education_level": 1,
+        "has_match": 1, "is_verified": 1,
+    }
     cur = db.call_logs.find({}).sort("initiated_at", -1).limit(limit)
     results = []
+
+    def _user_info(u: dict | None, prefix: str) -> dict:
+        if not u:
+            return {f"{prefix}full_name": "Mtumiaji"}
+        st = u.get("current_station") or {}
+        dests = u.get("desired_destinations") or []
+        dest_names = [d.get("region_name") for d in dests if d.get("region_name")]
+        return {
+            f"{prefix}full_name": u.get("full_name", "Mtumiaji"),
+            f"{prefix}phone": u.get("phone_primary"),
+            f"{prefix}category": u.get("category"),
+            f"{prefix}cadre": u.get("cadre_display") or u.get("cadre_code"),
+            f"{prefix}region": st.get("region_name"),
+            f"{prefix}district": st.get("district_name"),
+            f"{prefix}facility": st.get("facility_name"),
+            f"{prefix}destinations": dest_names,
+            f"{prefix}salary_grade": u.get("salary_grade"),
+            f"{prefix}education_level": u.get("education_level"),
+            f"{prefix}has_match": u.get("has_match", "hajapata"),
+            f"{prefix}is_verified": u.get("is_verified", False),
+        }
+
     async for c in cur:
-        from_user = await db.users.find_one({"_id": _try_oid(c["from_user_id"])},
-            {"full_name": 1, "phone_primary": 1, "category": 1, "cadre_code": 1, "current_station": 1})
-        to_user = await db.users.find_one({"_id": _try_oid(c["to_user_id"])},
-            {"full_name": 1, "phone_primary": 1, "category": 1, "cadre_code": 1, "current_station": 1})
+        from_user = await db.users.find_one({"_id": _try_oid(c["from_user_id"])}, _FIELDS)
+        to_user = await db.users.find_one({"_id": _try_oid(c["to_user_id"])}, _FIELDS)
         results.append({
             "call_id": str(c["_id"]),
             "contact_type": c.get("contact_type", "call"),
             "from_user_id": c["from_user_id"],
-            "from_full_name": from_user["full_name"] if from_user else "Mtumiaji",
-            "from_phone": from_user["phone_primary"] if from_user else None,
-            "from_category": (from_user or {}).get("category"),
-            "from_cadre": (from_user or {}).get("cadre_code"),
-            "from_region": (from_user or {}).get("current_station", {}).get("region_name"),
+            **_user_info(from_user, "from_"),
             "to_user_id": c["to_user_id"],
-            "to_full_name": to_user["full_name"] if to_user else "Mtumiaji",
-            "to_phone": to_user["phone_primary"] if to_user else None,
-            "to_category": (to_user or {}).get("category"),
-            "to_cadre": (to_user or {}).get("cadre_code"),
-            "to_region": (to_user or {}).get("current_station", {}).get("region_name"),
+            **_user_info(to_user, "to_"),
             "status": c.get("status", "initiated"),
             "initiated_at": c.get("initiated_at"),
         })
