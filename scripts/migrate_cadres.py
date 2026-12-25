@@ -79,9 +79,9 @@ CADRES = [
     {"code": "VTS_8", "category": "veta", "display_name": "Chief Vocational Teacher",        "requires_subjects": False, "level": "VETA", "sector": "veta", "salary_scheme": "VTS"},
 
     # Watumishi wa Umma (TGS)
-    {"code": "VEO",          "category": "watumishi_wa_umma", "display_name": "Village Executive Officer (VEO)",     "requires_subjects": False, "sector": "tamisemi", "salary_scheme": "TGS"},
-    {"code": "MEO",          "category": "watumishi_wa_umma", "display_name": "Mtaa Executive Officer (MEO)",        "requires_subjects": False, "sector": "tamisemi", "salary_scheme": "TGS"},
-    {"code": "WEO",          "category": "watumishi_wa_umma", "display_name": "Ward Executive Officer (WEO)",        "requires_subjects": False, "sector": "tamisemi", "salary_scheme": "TGS"},
+    {"code": "VEO",          "category": "watumishi_wa_umma", "display_name": "Village Executive Officer (VEO)",     "requires_subjects": False, "sector": "tamisemi", "salary_scheme": "TGS", "sort_order": 1},
+    {"code": "MEO",          "category": "watumishi_wa_umma", "display_name": "Mtaa Executive Officer (MEO)",        "requires_subjects": False, "sector": "tamisemi", "salary_scheme": "TGS", "sort_order": 2},
+    {"code": "WEO",          "category": "watumishi_wa_umma", "display_name": "Ward Executive Officer (WEO)",        "requires_subjects": False, "sector": "tamisemi", "salary_scheme": "TGS", "sort_order": 3},
     {"code": "HRO",          "category": "watumishi_wa_umma", "display_name": "Human Resources Officer (HRO)",       "requires_subjects": False, "sector": "all",      "salary_scheme": "TGS"},
     {"code": "AO",           "category": "watumishi_wa_umma", "display_name": "Administrative Officer (AO)",         "requires_subjects": False, "sector": "all",      "salary_scheme": "TGS"},
     {"code": "RECORDS_OFF",  "category": "watumishi_wa_umma", "display_name": "Records Management Officer",          "requires_subjects": False, "sector": "all",      "salary_scheme": "TGS"},

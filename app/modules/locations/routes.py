@@ -201,7 +201,12 @@ async def list_cadres(
             ]
         if nactvet_category:
             q["nactvet_category"] = nactvet_category
-        return [d async for d in get_db().cadres.find(q, {"_id": 0}).sort("display_name", 1)]
+        return [d async for d in get_db().cadres.aggregate([
+            {"$match": q},
+            {"$addFields": {"_so": {"$ifNull": ["$sort_order", 999]}}},
+            {"$sort": {"_so": 1, "display_name": 1}},
+            {"$project": {"_id": 0, "_so": 0}},
+        ])]
     return await cached(key, _load)
 
 
