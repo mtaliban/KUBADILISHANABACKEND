@@ -1,4 +1,5 @@
-from datetime import datetime, timezone
+import asyncio
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
@@ -7,6 +8,7 @@ from ...db import get_db
 from ...security import current_user, current_admin, user_id_from_token
 from ...events.publisher import publish
 from ...events.topics import TOPIC_CALL_INITIATED, TOPIC_USER_PRESENCE
+from ...services.sms import send_bulk_sms, get_at_balance, sms_enabled
 from .ws_manager import manager
 
 router = APIRouter(prefix="/messages", tags=["messages"])
@@ -33,6 +35,16 @@ class CallLogRequest(BaseModel):
     to_user_id: str
     outcome: str = Field("initiated", pattern="^(initiated|answered|missed)$")
     contact_type: str = Field("call", pattern="^(call|sms|whatsapp)$")
+
+
+class ContactSmsPreviewRequest(BaseModel):
+    period: str = Field("all", pattern="^(all|today|yesterday|this_week|this_month)$")
+    contact_type: Optional[str] = Field(None, pattern="^(call|sms|whatsapp)$")
+
+
+class ContactSmsSendRequest(ContactSmsPreviewRequest):
+    message: str = Field(..., min_length=3, max_length=460)
+    link: Optional[str] = Field(None, max_length=300)
 
 
 @router.post("/call")
@@ -133,6 +145,78 @@ async def admin_contact_activity(_=Depends(current_admin), limit: int = Query(10
             "initiated_at": c.get("initiated_at"),
         })
     return {"count": len(results), "contacts": results}
+
+
+def _period_filter(period: str) -> dict:
+    """Rejesha filter ya MongoDB kwa `initiated_at` kulingana na kipindi."""
+    now = datetime.now(timezone.utc)
+    if period == "today":
+        start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        return {"initiated_at": {"$gte": start}}
+    elif period == "yesterday":
+        end = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        start = end - timedelta(days=1)
+        return {"initiated_at": {"$gte": start, "$lt": end}}
+    elif period == "this_week":
+        start = now - timedelta(days=7)
+        return {"initiated_at": {"$gte": start}}
+    elif period == "this_month":
+        start = now - timedelta(days=30)
+        return {"initiated_at": {"$gte": start}}
+    return {}  # all — hakuna filter
+
+
+async def _contacts_phones(db, period: str, contact_type: Optional[str]) -> tuple[list[str], int]:
+    """Pata namba za simu za watumiaji wa kipekee waliofanya mawasiliano katika kipindi.
+    Rejesha (phones, unique_user_count)."""
+    query: dict = _period_filter(period)
+    if contact_type:
+        query["contact_type"] = contact_type
+    # Pata from_user_id za kipekee
+    unique_user_ids: set[str] = set()
+    async for c in db.call_logs.find(query, {"from_user_id": 1}):
+        uid = c.get("from_user_id")
+        if uid:
+            unique_user_ids.add(uid)
+    if not unique_user_ids:
+        return [], 0
+    # Angalia namba zao za simu
+    oids = [oid for uid in unique_user_ids if (oid := _try_oid(uid)) is not None]
+    phones: list[str] = []
+    async for u in db.users.find({"_id": {"$in": oids}}, {"phone_primary": 1}):
+        p = (u.get("phone_primary") or "").strip()
+        if p:
+            phones.append(p)
+    return phones, len(unique_user_ids)
+
+
+@router.post("/admin/contacts-sms/preview")
+async def contacts_sms_preview(body: ContactSmsPreviewRequest, _=Depends(current_admin)):
+    """Preview: angalia wangapi watakapata SMS bila kutuma."""
+    db = get_db()
+    phones, user_count = await _contacts_phones(db, body.period, body.contact_type)
+    return {"count": user_count, "phone_count": len(phones)}
+
+
+@router.post("/admin/contacts-sms/send")
+async def contacts_sms_send(body: ContactSmsSendRequest, _=Depends(current_admin)):
+    """Tuma SMS kwa watumiaji waliofanya mawasiliano katika kipindi kilichochaguliwa."""
+    db = get_db()
+    # Angalia salio la AT kabla ya kutuma
+    if sms_enabled():
+        balance = get_at_balance()
+        if balance is not None and balance <= 0:
+            raise HTTPException(402, f"Salio la Africa's Talking haitoshi (USD {balance:.2f}). Tia salio kwanza kabla ya kutuma SMS.")
+    phones, user_count = await _contacts_phones(db, body.period, body.contact_type)
+    if not phones:
+        return {"sent": 0, "recipients": user_count}
+    text = f"{body.message}\n{body.link}" if body.link else body.message
+
+    def _do_send():
+        return send_bulk_sms(phones, text[:480])
+
+    sent = await asyncio.to_thread(_do_send)
+    return {"sent": sent, "recipients": user_count}
 
 
 @router.get("/presence")
