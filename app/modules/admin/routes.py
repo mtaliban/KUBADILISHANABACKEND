@@ -1027,6 +1027,8 @@ async def real_matches(_=Depends(current_admin),
                        is_verified_filter: Optional[bool] = None,
                        registered_from: Optional[str] = None,
                        registered_to: Optional[str] = None,
+                       region_id: Optional[int] = None,
+                       district_id: Optional[int] = None,
                        limit: int = Query(200, le=1000)):
     """Match ZA KWELI — pairs ambao A anataka kwenda mkoa wa B, B anataka kuja mkoa wa A.
     Incompute real-time: category + cadre zinalingana, destinations ni reciprocal,
@@ -1059,6 +1061,10 @@ async def real_matches(_=Depends(current_admin),
                 created["$lte"] = datetime(d.year, d.month, d.day, 23, 59, 59, tzinfo=timezone.utc)
             except Exception: pass
         if created: q["created_at"] = created
+    if region_id:
+        q["current_station.region_id"] = region_id
+    if district_id:
+        q["current_station.district_id"] = district_id
     users = []
     async for u in db.users.find(q, {
         "full_name": 1, "phone_primary": 1, "phone_alt": 1,
@@ -1159,6 +1165,7 @@ async def incoming_users(_=Depends(current_admin),
                          registered_from: Optional[str] = None,
                          registered_to: Optional[str] = None,
                          source_region_id: Optional[int] = None,
+                         destination_district_id: Optional[int] = None,
                          q: Optional[str] = None,
                          limit: int = Query(200, le=500)):
     """Watumiaji WOTE wanaotaka kuhamia mkoa huu (destination region).
@@ -1184,6 +1191,8 @@ async def incoming_users(_=Depends(current_admin),
           qd["is_verified"] = is_verified_filter
       if source_region_id:
           qd["current_station.region_id"] = source_region_id
+      if destination_district_id:
+          qd["desired_destinations.district_id"] = destination_district_id
       if registered_from or registered_to:
           created: dict = {}
           if registered_from:
