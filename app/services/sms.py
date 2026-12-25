@@ -119,5 +119,27 @@ def send_bulk_sms(phones: list[str], message: str) -> int:
     return sent
 
 
+def get_at_balance() -> float | None:
+    """Rudisha salio la AT account (USD). None kama imeshindikana."""
+    if not sms_enabled():
+        return None
+    try:
+        with httpx.Client(timeout=10.0) as client:
+            resp = client.get(
+                "https://api.africastalking.com/version1/user",
+                params={"username": settings.at_username.strip()},
+                headers=_headers(),
+            )
+            if resp.status_code == 200:
+                balance_str = resp.json().get("UserData", {}).get("balance", "")
+                # Format: "USD -14.0000" or "KES 100.00"
+                parts = balance_str.strip().split()
+                if parts:
+                    return float(parts[-1])
+    except Exception as e:
+        logger.warning("AT balance check imeshindikana: %s", e)
+    return None
+
+
 def notify_user(phone: str, sms_text: str, wa_template: str = "", wa_params: list[str] | None = None) -> None:
     send_sms(phone, sms_text)

@@ -17,7 +17,7 @@ from ...security import current_user, current_admin
 from ...events.publisher import publish
 from ...events.topics import TOPIC_ANNOUNCEMENT
 from ...services import notify
-from ...services.sms import send_bulk_sms
+from ...services.sms import send_bulk_sms, get_at_balance
 
 router = APIRouter(tags=["announcements"])
 logger = logging.getLogger(__name__)
@@ -164,6 +164,13 @@ async def preview_announcement(body: AnnouncementCreate, _=Depends(current_admin
 async def send_announcement(body: AnnouncementCreate, background: BackgroundTasks, admin=Depends(current_admin)):
     """Tuma SMS kwa walengwa wote wanaofaa."""
     db = get_db()
+    # Angalia salio la AT kabla ya kutuma SMS
+    if "sms" in (body.channels or []):
+        from ...services.sms import sms_enabled
+        if sms_enabled():
+            balance = get_at_balance()
+            if balance is not None and balance <= 0:
+                raise HTTPException(402, f"Salio la Africa's Talking haitoshi (USD {balance:.2f}). Tia salio kwanza kabla ya kutuma SMS.")
     recipients = await _resolve_recipients(db, body)
     now = datetime.now(timezone.utc)
     aud_store = [a for a in (body.audiences or []) if a] or (
@@ -300,8 +307,12 @@ async def resend_announcement(announcement_id: str, background: BackgroundTasks,
         target_user_id=doc.get("target_user_id"),
         channels=doc.get("channels") or ["app", "sms"],
         destination_region_ids=doc.get("destination_region_ids") or [],
-        registered_after_days=doc.get("registered_after_days"),
-        registered_before_days=doc.get("registered_before_days"),
+        registered_from=doc.get("registered_from"),
+        registered_to=doc.get("registered_to"),
+        has_match_filter=doc.get("has_match_filter"),
+        is_verified_filter=doc.get("is_verified_filter"),
+        employment_sector_filter=doc.get("employment_sector_filter"),
+        cadre_codes_filter=doc.get("cadre_codes_filter") or [],
         link=doc.get("link"),
     )
     recipients = await _resolve_recipients(db, body)
@@ -313,8 +324,12 @@ async def resend_announcement(announcement_id: str, background: BackgroundTasks,
         "audiences": body.audiences or [body.audience],
         "channels": notify.normalise_channels(body.channels),
         "destination_region_ids": body.destination_region_ids,
-        "registered_after_days": body.registered_after_days,
-        "registered_before_days": body.registered_before_days,
+        "registered_from": body.registered_from,
+        "registered_to": body.registered_to,
+        "has_match_filter": body.has_match_filter,
+        "is_verified_filter": body.is_verified_filter,
+        "employment_sector_filter": body.employment_sector_filter,
+        "cadre_codes_filter": body.cadre_codes_filter,
         "link": body.link,
         "target_user_id": body.target_user_id,
         "recipient_ids": recipients,
