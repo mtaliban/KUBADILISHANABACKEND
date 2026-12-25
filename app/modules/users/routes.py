@@ -4,7 +4,7 @@ from bson import ObjectId
 from pydantic import BaseModel, Field
 from fastapi import APIRouter, Depends, HTTPException, Query
 from ...db import get_db
-from ...security import current_user, verify_password, hash_password, normalize_phone
+from ...security import current_user, current_admin, verify_password, hash_password, normalize_phone
 from ...events.publisher import publish
 from ...events.topics import (
     TOPIC_USER_PROFILE_UPDATED, TOPIC_USER_STATION_CHANGED, TOPIC_USER_DESTINATION_CHANGED,
@@ -285,7 +285,7 @@ async def recently_active(_=Depends(current_user), minutes: int = Query(60), lim
 
 @router.get("/waliopata")
 async def waliopata(
-    user=Depends(current_user),
+    user=Depends(current_admin),
     category: Optional[str] = Query(None),
     employment_sector_filter: Optional[str] = Query(None),
     cadre_codes_filter: Optional[str] = Query(None),  # comma-separated: "TEACHER_PRIMARY,TEACHER_SECONDARY"
