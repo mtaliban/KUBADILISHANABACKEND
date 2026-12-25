@@ -302,7 +302,7 @@ async def admin_list_announcements(_=Depends(current_admin), limit: int = Query(
 
 
 @router.post("/admin/announcements/{announcement_id}/resend", tags=["admin"])
-async def resend_announcement(announcement_id: str, background: BackgroundTasks, admin=Depends(current_admin)):
+async def resend_announcement(announcement_id: str, admin=Depends(current_admin)):
     """Tuma tena tangazo lililotumwa — kwa walengwa WOTE wa sasa (recipients
     wanahesabiwa upya — watumiaji wapya wanaojiunga wanaingia pia)."""
     db = get_db()
@@ -362,10 +362,13 @@ async def resend_announcement(announcement_id: str, background: BackgroundTasks,
     }
     for uid in recipients:
         publish(f"{TOPIC_ANNOUNCEMENT}/{uid}", {**base, "user_id": uid})
-    background.add_task(_broadcast, recipients, new_doc["title"], new_doc["message"], new_doc["link"], new_doc["channels"])
+    sms_sent = await asyncio.to_thread(
+        _broadcast, recipients, new_doc["title"], new_doc["message"], new_doc["link"], new_doc["channels"]
+    )
     return {
         "announcement_id": ann_id,
         "sent_to": len(recipients),
+        "sms_sent": sms_sent,
         "audience": body.audience,
         "audiences": body.audiences or [body.audience],
         "channels": new_doc["channels"],
