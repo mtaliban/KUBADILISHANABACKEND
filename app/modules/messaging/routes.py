@@ -229,11 +229,13 @@ async def _contacts_phones(db, body: ContactSmsPreviewRequest) -> tuple[list[str
     if body.is_verified_filter is not None:
         user_filter["is_verified"] = body.is_verified_filter
     phones: list[str] = []
+    filtered_count = 0
     async for u in db.users.find(user_filter, {"phone_primary": 1}):
+        filtered_count += 1
         p = (u.get("phone_primary") or "").strip()
         if p:
             phones.append(p)
-    return phones, len(unique_user_ids)
+    return phones, filtered_count
 
 
 @router.post("/admin/contacts-sms/preview")
