@@ -283,6 +283,64 @@ async def recently_active(_=Depends(current_user), minutes: int = Query(60), lim
     return {"count": len(out), "users": out}
 
 
+@router.get("/waliopata")
+async def waliopata(
+    user=Depends(current_user),
+    category: Optional[str] = Query(None),
+    cadre_code: Optional[str] = Query(None),
+    region_id: Optional[int] = Query(None),
+    district_id: Optional[int] = Query(None),
+    q: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    limit: int = Query(50, le=200),
+):
+    """Watumiaji wote ambao wamepata mwenzi wa kubadilishana (has_match=amepata)."""
+    db = get_db()
+    filt: dict = {"status": "active", "has_match": "amepata"}
+    if category:
+        filt["category"] = category
+    if cadre_code:
+        filt["cadre_code"] = cadre_code.upper()
+    if region_id:
+        filt["current_station.region_id"] = region_id
+    if district_id:
+        filt["current_station.district_id"] = district_id
+    if q:
+        import re
+        esc = re.escape(q)
+        filt["$or"] = [
+            {"full_name": {"$regex": esc, "$options": "i"}},
+            {"cadre_display": {"$regex": esc, "$options": "i"}},
+            {"cadre_code": {"$regex": esc, "$options": "i"}},
+        ]
+    total = await db.users.count_documents(filt)
+    skip = (page - 1) * limit
+    cur = db.users.find(filt, {"password_hash": 0}).sort("updated_at", -1).skip(skip).limit(limit)
+    users = []
+    async for u in cur:
+        st = u.get("current_station") or {}
+        dests = u.get("desired_destinations") or []
+        users.append({
+            "user_id": str(u["_id"]),
+            "full_name": u["full_name"],
+            "cadre_display": u.get("cadre_display"),
+            "cadre_code": u.get("cadre_code"),
+            "category": u.get("category"),
+            "subjects": u.get("subjects", []),
+            "salary_grade": u.get("salary_grade"),
+            "education_level": u.get("education_level"),
+            "years_of_service": u.get("years_of_service"),
+            "employment_sector": u.get("employment_sector"),
+            "is_verified": bool(u.get("is_verified", False)),
+            "current_station": st,
+            "desired_destinations": dests,
+            "has_match": u.get("has_match", "hajapata"),
+            "created_at": u.get("created_at"),
+            "updated_at": u.get("updated_at"),
+        })
+    return {"total": total, "page": page, "limit": limit, "pages": max(1, -(-total // limit)), "users": users}
+
+
 @router.get("/{user_id}")
 async def get_user_public(user_id: str, _=Depends(current_user)):
     """Public-safe profile of any user (used by chat page to fetch phone/name)."""
