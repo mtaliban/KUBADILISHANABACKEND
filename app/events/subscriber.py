@@ -28,7 +28,7 @@ from .topics import (
     TOPIC_MATCH_FOUND,
     TOPIC_MESSAGE_SENT, TOPIC_CALL_INITIATED,
     TOPIC_PAYMENT_SUBMITTED, TOPIC_PAYMENT_APPROVED, TOPIC_PAYMENT_REJECTED,
-    TOPIC_ANNOUNCEMENT,
+    TOPIC_ANNOUNCEMENT, TOPIC_SETTINGS_CHANGED,
 )
 
 logger = logging.getLogger(__name__)
@@ -438,10 +438,18 @@ def _generate_notifications(msg, client: mqtt.Client) -> None:
                payload.get("message", "")[:160],
                {"announcement_id": payload.get("announcement_id")})
         # Live WS event kwa recipient — megaphone/banner zinabadilika papo hapo.
-        # Use event name "announcement" so the browser hook (useLiveEvents) matches.
         ws_payload = dict(payload)
         ws_payload["event"] = "announcement"
         ws_batch.append((ws_payload, uid))
+    elif topic == TOPIC_SETTINGS_CHANGED:
+        # Admin amebadilisha mipangilio (bei ya mawasiliano, nk.) → wote walio
+        # connected wapate settings.changed PAPO HAPO — LiveProvider itaita
+        # getMe(true) ili auth store ipate contact_price mpya bila refresh.
+        for other in manager.online_users():
+            ws_batch.append(({
+                "event": "settings.changed",
+                "occurred_at": payload.get("occurred_at"),
+            }, other))
 
     # Persist + publish MQTT for every queued notification, then push WS in ONE loop.
     if pending:

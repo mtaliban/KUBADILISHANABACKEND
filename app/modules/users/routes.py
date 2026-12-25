@@ -409,7 +409,7 @@ async def needs_prompt(user=Depends(current_user)):
     needs_has_match = (
         hmp_enabled
         and not user.get("is_admin")
-        and user.get("has_match") in ("hajapata", "hajajibu")
+        and user.get("has_match") == "hajajibu"
     )
     return {
         "needs_profile_completion": bool(missing_fields),

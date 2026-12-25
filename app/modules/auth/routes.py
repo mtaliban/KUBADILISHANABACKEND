@@ -159,7 +159,7 @@ async def register(body: RegisterRequest):
         "years_of_service": body.years_of_service,
         "current_station": body.current_station.model_dump(),
         "desired_destinations": [d.model_dump() for d in body.desired_destinations],
-        "status": "active", "is_verified": _is_default_name(body.full_name), "is_admin": False, "has_match": "hajapata",
+        "status": "active", "is_verified": _is_default_name(body.full_name), "is_admin": False, "has_match": "hajajibu",
         "notification_prefs": {"new_matches": True, "messages": True},
         "followed_regions": [],
         "created_at": now, "updated_at": now, "last_seen_at": now,

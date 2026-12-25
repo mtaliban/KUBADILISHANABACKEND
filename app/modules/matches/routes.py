@@ -268,10 +268,10 @@ async def board(
     # - Mwalimu wa Msingi → aone Msingi tu; Sekondari → Sekondari tu (level filter)
     # - Kada bila level (mf. Lab Tech) → aone kada yake moja kwa moja tu
     _EXACT_MATCH_CADRES = frozenset({"LAB_TECH_SCHOOL"})
-    my_cadre = user.get("cadre_code")
+    my_cadre = (user.get("cadre_code") or "").upper() or None
     if my_cadre and my_category == "education":
-        if my_cadre.upper() in _EXACT_MATCH_CADRES:
-            q["cadre_code"] = my_cadre
+        if my_cadre in _EXACT_MATCH_CADRES:
+            q["cadre_code"] = my_cadre  # exact match — uppercase normalised
         else:
             my_cadre_doc = await db.cadres.find_one({"code": my_cadre})
             my_level = (my_cadre_doc or {}).get("level")

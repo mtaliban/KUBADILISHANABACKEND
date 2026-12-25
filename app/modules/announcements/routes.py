@@ -8,7 +8,8 @@ import logging
 from datetime import datetime, timedelta, timezone, date
 from typing import Optional
 from bson import ObjectId
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+import asyncio
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, model_validator
 
 from ...db import get_db, get_sync_db
@@ -127,14 +128,13 @@ def _announcement_text(title: str, message: str, link: str | None) -> str:
     return text
 
 
-def _broadcast(recipients: list[str], title: str, message: str, link: str | None, channels: list[str]) -> None:
-    """Tuma SMS bulk kwa walengwa wote kwa pamoja (background)."""
+def _broadcast(recipients: list[str], title: str, message: str, link: str | None, channels: list[str]) -> int:
+    """Tuma SMS bulk kwa walengwa wote. Rudisha idadi ya SMS zilizotumwa."""
     from ...services.sms import sms_enabled
     if "sms" not in (channels or []) or not recipients or not sms_enabled():
-        return
+        return 0
     db = get_sync_db()
     text = _announcement_text(title, message, link)
-    # Chukua namba zote kwa ombi moja badala ya moja moja
     oids = []
     for uid in recipients:
         try:
@@ -147,9 +147,13 @@ def _broadcast(recipients: list[str], title: str, message: str, link: str | None
         if p:
             phones.append(p)
     if not phones:
-        return
+        return 0
     sent = send_bulk_sms(phones, text[:480])
-    logger.info("Tangazo '%s' limetumwa kwa SMS: %d/%d", title, sent, len(phones))
+    if sent == 0:
+        logger.warning("Tangazo '%s': SMS 0/%d zilitumwa — angalia salio la AT", title, len(phones))
+    else:
+        logger.info("Tangazo '%s' limetumwa kwa SMS: %d/%d", title, sent, len(phones))
+    return sent
 
 
 @router.post("/admin/announcements/preview", tags=["admin"])
@@ -161,7 +165,7 @@ async def preview_announcement(body: AnnouncementCreate, _=Depends(current_admin
 
 
 @router.post("/admin/announcements", tags=["admin"])
-async def send_announcement(body: AnnouncementCreate, background: BackgroundTasks, admin=Depends(current_admin)):
+async def send_announcement(body: AnnouncementCreate, admin=Depends(current_admin)):
     """Tuma SMS kwa walengwa wote wanaofaa."""
     db = get_db()
     # Angalia salio la AT kabla ya kutuma SMS
@@ -169,6 +173,7 @@ async def send_announcement(body: AnnouncementCreate, background: BackgroundTask
         from ...services.sms import sms_enabled
         if sms_enabled():
             balance = get_at_balance()
+            logger.info("AT balance check: %s", balance)
             if balance is not None and balance <= 0:
                 raise HTTPException(402, f"Salio la Africa's Talking haitoshi (USD {balance:.2f}). Tia salio kwanza kabla ya kutuma SMS.")
     recipients = await _resolve_recipients(db, body)
@@ -211,11 +216,15 @@ async def send_announcement(body: AnnouncementCreate, background: BackgroundTask
             "title": doc["title"], "message": doc["message"],
             "audience": doc["audience"], "created_at": now.isoformat(), "user_id": uid,
         })
-    background.add_task(_broadcast, recipients, doc["title"], doc["message"], doc["link"], doc["channels"])
+    # Tuma SMS synchronously (thread pool) ili tupate idadi halisi ya zilizotumwa
+    sms_sent = await asyncio.to_thread(
+        _broadcast, recipients, doc["title"], doc["message"], doc["link"], doc["channels"]
+    )
 
     return {
         "announcement_id": ann_id,
         "sent_to": len(recipients),
+        "sms_sent": sms_sent,
         "audience": doc_audience,
         "audiences": aud_store,
         "channels": doc["channels"],
