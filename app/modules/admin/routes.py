@@ -3117,6 +3117,7 @@ async def reject_password_reset(
 
 class ContactSettings(BaseModel):
     require_payment: bool
+    contact_price: int = 2500
 
 
 @router.get("/settings/contact")
@@ -3125,6 +3126,7 @@ async def get_contact_settings(admin=Depends(current_admin)):
     doc = await db.settings.find_one({"key": "contact"})
     return {
         "require_payment": bool(doc.get("require_payment", True)) if doc else True,
+        "contact_price": int(doc.get("contact_price", 2500)) if doc else 2500,
     }
 
 
@@ -3133,10 +3135,10 @@ async def update_contact_settings(body: ContactSettings, admin=Depends(current_a
     db = get_db()
     await db.settings.update_one(
         {"key": "contact"},
-        {"$set": {"require_payment": body.require_payment, "updated_at": datetime.now(timezone.utc)}},
+        {"$set": {"require_payment": body.require_payment, "contact_price": body.contact_price, "updated_at": datetime.now(timezone.utc)}},
         upsert=True,
     )
-    return {"ok": True, "require_payment": body.require_payment}
+    return {"ok": True, "require_payment": body.require_payment, "contact_price": body.contact_price}
 
 
 @router.patch("/users/{user_id}/contact-toggle")
