@@ -158,20 +158,46 @@ async def list_users(_=Depends(current_admin),
                      district_id: Optional[int] = None, facility_id: Optional[str] = None,
                      subject: Optional[str] = None, status: Optional[str] = None,
                      is_admin: Optional[bool] = None,
+                     employment_sector_filter: Optional[str] = None,
+                     cadre_codes_filter: Optional[str] = None,
+                     has_match_filter: Optional[str] = None,
+                     is_verified_filter: Optional[bool] = None,
+                     registered_from: Optional[str] = None,
+                     registered_to: Optional[str] = None,
                      q: Optional[str] = None, limit: int = Query(100, le=500), skip: int = Query(0, ge=0)):
-    cache_key = f"admin:users:{category or '-'}:{cadre_code or '-'}:{region_id or '-'}:{district_id or '-'}:{facility_id or '-'}:{subject or '-'}:{status or '-'}:{is_admin}:{q or '-'}:{limit}:{skip}"
+    from datetime import date as _date
+    cache_key = f"admin:users:{category or '-'}:{cadre_code or '-'}:{cadre_codes_filter or '-'}:{employment_sector_filter or '-'}:{region_id or '-'}:{district_id or '-'}:{facility_id or '-'}:{subject or '-'}:{status or '-'}:{is_admin}:{has_match_filter or '-'}:{is_verified_filter}:{registered_from or '-'}:{registered_to or '-'}:{q or '-'}:{limit}:{skip}"
     cached_res = await _cache_get(cache_key)
     if cached_res is not None:
         return cached_res
     db = get_db(); qd = {}
     if category: qd["category"] = category
     if cadre_code: qd["cadre_code"] = cadre_code
+    if cadre_codes_filter:
+        codes = [c.upper().strip() for c in cadre_codes_filter.split(',') if c.strip()]
+        if codes: qd["cadre_code"] = {"$in": codes}
+    if employment_sector_filter: qd["employment_sector"] = employment_sector_filter
     if region_id: qd["current_station.region_id"] = region_id
     if district_id: qd["current_station.district_id"] = district_id
     if facility_id: qd["current_station.facility_id"] = facility_id
     if subject: qd["subjects"] = subject
     if status: qd["status"] = status
     if is_admin is not None: qd["is_admin"] = is_admin
+    if has_match_filter: qd["has_match"] = has_match_filter
+    if is_verified_filter is not None: qd["is_verified"] = is_verified_filter
+    if registered_from or registered_to:
+        created: dict = {}
+        if registered_from:
+            try:
+                d = _date.fromisoformat(registered_from)
+                created["$gte"] = datetime(d.year, d.month, d.day, tzinfo=timezone.utc)
+            except Exception: pass
+        if registered_to:
+            try:
+                d = _date.fromisoformat(registered_to)
+                created["$lte"] = datetime(d.year, d.month, d.day, 23, 59, 59, tzinfo=timezone.utc)
+            except Exception: pass
+        if created: qd["created_at"] = created
     if q: qd["$or"] = [{"full_name": {"$regex": _escape_regex(q), "$options": "i"}}, {"phone_primary": {"$regex": _escape_regex(q)}}, {"phone_alt": {"$regex": _escape_regex(q)}}, {"email": {"$regex": _escape_regex(q), "$options": "i"}}, {"cadre_code": {"$regex": _escape_regex(q), "$options": "i"}}, {"cadre_display": {"$regex": _escape_regex(q), "$options": "i"}}]
     total = await db.users.count_documents(qd)
     cur = db.users.find(qd).sort("created_at", -1).skip(skip).limit(limit)
@@ -996,17 +1022,43 @@ async def list_matches(_=Depends(current_admin), limit: int = Query(100, le=500)
 async def real_matches(_=Depends(current_admin),
                        category: Optional[str] = None,
                        cadre_code: Optional[str] = None,
+                       cadre_codes_filter: Optional[str] = None,
+                       employment_sector_filter: Optional[str] = None,
+                       is_verified_filter: Optional[bool] = None,
+                       registered_from: Optional[str] = None,
+                       registered_to: Optional[str] = None,
                        limit: int = Query(200, le=1000)):
     """Match ZA KWELI — pairs ambao A anataka kwenda mkoa wa B, B anataka kuja mkoa wa A.
     Incompute real-time: category + cadre zinalingana, destinations ni reciprocal,
     na score inaonyesha ukaribu wa kituo (0.5 = mkoa, 0.85 = wilaya, 1.0 = kituo)."""
+    from datetime import date as _date
     db = get_db()
     # Pata watumiaji wote active walio na destinations
     q: dict = {"status": "active", "desired_destinations.0": {"$exists": True}}
     if category:
         q["category"] = category
-    if cadre_code:
+    if cadre_codes_filter:
+        codes = [c.upper().strip() for c in cadre_codes_filter.split(',') if c.strip()]
+        if codes: q["cadre_code"] = {"$in": codes}
+    elif cadre_code:
         q["cadre_code"] = cadre_code
+    if employment_sector_filter:
+        q["employment_sector"] = employment_sector_filter
+    if is_verified_filter is not None:
+        q["is_verified"] = is_verified_filter
+    if registered_from or registered_to:
+        created: dict = {}
+        if registered_from:
+            try:
+                d = _date.fromisoformat(registered_from)
+                created["$gte"] = datetime(d.year, d.month, d.day, tzinfo=timezone.utc)
+            except Exception: pass
+        if registered_to:
+            try:
+                d = _date.fromisoformat(registered_to)
+                created["$lte"] = datetime(d.year, d.month, d.day, 23, 59, 59, tzinfo=timezone.utc)
+            except Exception: pass
+        if created: q["created_at"] = created
     users = []
     async for u in db.users.find(q, {
         "full_name": 1, "phone_primary": 1, "phone_alt": 1,
@@ -1101,11 +1153,18 @@ async def incoming_users(_=Depends(current_admin),
                          region_id: int = Query(..., description="Destination region ID"),
                          category: Optional[str] = None,
                          cadre_code: Optional[str] = None,
+                         cadre_codes_filter: Optional[str] = None,
+                         employment_sector_filter: Optional[str] = None,
+                         is_verified_filter: Optional[bool] = None,
+                         registered_from: Optional[str] = None,
+                         registered_to: Optional[str] = None,
+                         source_region_id: Optional[int] = None,
                          q: Optional[str] = None,
                          limit: int = Query(200, le=500)):
     """Watumiaji WOTE wanaotaka kuhamia mkoa huu (destination region).
     Hii ndiyo inaonyesha: 'Wote wanaohamia Arusha ni hawa' — bila kujali
     kama wamepata mtu wa kubadilishana nao au la."""
+    from datetime import date as _date
     try:
       db = get_db()
       qd: dict = {
@@ -1114,8 +1173,30 @@ async def incoming_users(_=Depends(current_admin),
       }
       if category:
           qd["category"] = category
-      if cadre_code:
+      if cadre_codes_filter:
+          codes = [c.upper().strip() for c in cadre_codes_filter.split(',') if c.strip()]
+          if codes: qd["cadre_code"] = {"$in": codes}
+      elif cadre_code:
           qd["cadre_code"] = cadre_code
+      if employment_sector_filter:
+          qd["employment_sector"] = employment_sector_filter
+      if is_verified_filter is not None:
+          qd["is_verified"] = is_verified_filter
+      if source_region_id:
+          qd["current_station.region_id"] = source_region_id
+      if registered_from or registered_to:
+          created: dict = {}
+          if registered_from:
+              try:
+                  d = _date.fromisoformat(registered_from)
+                  created["$gte"] = datetime(d.year, d.month, d.day, tzinfo=timezone.utc)
+              except Exception: pass
+          if registered_to:
+              try:
+                  d = _date.fromisoformat(registered_to)
+                  created["$lte"] = datetime(d.year, d.month, d.day, 23, 59, 59, tzinfo=timezone.utc)
+              except Exception: pass
+          if created: qd["created_at"] = created
       if q:
           q_regex = _escape_regex(q)
           qd["$or"] = [
