@@ -267,17 +267,23 @@ async def board(
     # Kichujio cha LEVEL/CADRE kwa elimu:
     # - Mwalimu wa Msingi → aone Msingi tu; Sekondari → Sekondari tu (level filter)
     # - Kada bila level (mf. Lab Tech) → aone kada yake moja kwa moja tu
+    _EXACT_MATCH_CADRES = frozenset({"LAB_TECH_SCHOOL"})
     my_cadre = user.get("cadre_code")
     if my_cadre and my_category == "education":
-        my_cadre_doc = await db.cadres.find_one({"code": my_cadre})
-        my_level = (my_cadre_doc or {}).get("level")
-        if my_level:
-            level_codes = [c["code"] async for c in db.cadres.find({"category": my_category, "level": my_level})]
-            if level_codes:
-                q["cadre_code"] = {"$in": level_codes}
-        else:
-            # Hana level (mf. Lab Tech, Mratibu) — aone kada yake tu
+        if my_cadre.upper() in _EXACT_MATCH_CADRES:
             q["cadre_code"] = my_cadre
+        else:
+            my_cadre_doc = await db.cadres.find_one({"code": my_cadre})
+            my_level = (my_cadre_doc or {}).get("level")
+            if my_level:
+                level_codes = [c["code"] async for c in db.cadres.find({
+                    "category": my_category, "level": my_level,
+                    "code": {"$nin": list(_EXACT_MATCH_CADRES)},
+                })]
+                if level_codes:
+                    q["cadre_code"] = {"$in": level_codes}
+            else:
+                q["cadre_code"] = my_cadre
     region_filter: list[int] = []
     if region_ids:
         region_filter = [int(x) for x in region_ids.split(",") if x.strip().lstrip("-").isdigit()]

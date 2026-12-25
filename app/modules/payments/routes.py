@@ -23,7 +23,7 @@ from ...db import get_db
 from ...events.publisher import publish
 from ...events.topics import (
     TOPIC_PAYMENT_SUBMITTED, TOPIC_PAYMENT_APPROVED, TOPIC_PAYMENT_REJECTED,
-    TOPIC_PAYMENT_REPLY,
+    TOPIC_PAYMENT_REPLY, TOPIC_USER_PROFILE_UPDATED,
 )
 from ...security import current_user, current_admin, normalize_phone
 from .schemas import DonateRequest, DonateResponse, AdminReviewRequest, PaymentMessageRequest, PaymentReplyRequest
@@ -183,6 +183,14 @@ async def _review(order_id: str, new_status: Literal["approved", "rejected"],
         )
         if r.matched_count == 0:
             logger.warning(f"is_verified update matched 0 users for user_id={order['user_id']}")
+        else:
+            # Trigger real-time board refresh kwa wote — mtu amelipa = aonekane kwenye boards
+            publish(TOPIC_USER_PROFILE_UPDATED, {
+                "event": "user.changed",
+                "user_id": order["user_id"],
+                "changed_fields": ["is_verified"],
+                "occurred_at": now.isoformat(),
+            })
     topic = TOPIC_PAYMENT_APPROVED if new_status == "approved" else TOPIC_PAYMENT_REJECTED
     publish(f"{topic}/{order['user_id']}", {
         "event": f"payment.{new_status}", "order_id": order_id,
