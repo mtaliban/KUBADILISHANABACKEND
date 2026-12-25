@@ -1709,17 +1709,23 @@ async def revoke_admin(user_id: str, me: dict = Depends(current_admin)):
 
 @router.get("/reports")
 async def reports(_=Depends(current_admin), days: int = Query(30),
-                 region: str = Query(""), level: str = Query(""), category: str = Query("")):
+                 region: str = Query(""), level: str = Query(""), category: str = Query(""),
+                 employment_sector_filter: str = Query(""),
+                 cadre_codes_filter: str = Query("")):
     """Aggregated reports for admin: revenue, users trend, matches trend, top events.
 
     - `region`  (jina la mkoa) — hesabu za watumiaji wa mkoa huo tu.
     - `level`   (Primary | Secondary) — kada za ngazi hiyo tu.
-    - `category`(health | education) — idara fulani tu.
+    - `category`(health | education | ...) — idara fulani tu.
+    - `employment_sector_filter` — sekta (wizara_afya | tamisemi | ...).
+    - `cadre_codes_filter` — kamba ya kada zilizotengwa kwa koma (TEACHER_PRIMARY,...).
     """
     region = str(region or "").strip()
     level = str(level or "").strip()
     category = str(category or "").strip()
-    cache_key = f"admin:reports:{days}:{region}:{level}:{category}"
+    employment_sector_filter = str(employment_sector_filter or "").strip()
+    cadre_codes_filter = str(cadre_codes_filter or "").strip()
+    cache_key = f"admin:reports:{days}:{region}:{level}:{category}:{employment_sector_filter}:{cadre_codes_filter}"
     cached_res = await _cache_get(cache_key)
     if cached_res is not None:
         return cached_res
@@ -1734,6 +1740,12 @@ async def reports(_=Depends(current_admin), days: int = Query(30),
             m["current_station.region_name"] = region
         if category:
             m["category"] = category
+        if employment_sector_filter:
+            m["employment_sector"] = employment_sector_filter
+        if cadre_codes_filter:
+            codes = [c.upper().strip() for c in cadre_codes_filter.split(',') if c.strip()]
+            if codes:
+                m["cadre_code"] = {"$in": codes}
         if extra:
             m.update(extra)
         return m
