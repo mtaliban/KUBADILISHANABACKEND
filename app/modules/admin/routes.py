@@ -1358,7 +1358,6 @@ class AdminUpdateUser(BaseModel):
     is_admin: bool | None = None
     employment_sector: str | None = None
     new_password: str | None = Field(None, min_length=6)
-    has_match: str | None = Field(None, pattern="^(amepata|hajapata|hajajibu)$")
 
 
 @router.patch("/users/{user_id}")
