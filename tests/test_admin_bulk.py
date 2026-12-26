@@ -191,7 +191,7 @@ async def test_bulk_delete_moves_to_trash_then_purge(app, db, client):
     # Kufuta KABISA (purge) kutoka trash → data zote zinapotea milele
     trash_list = await client.get("/admin/users/trash", headers=h)
     ids = [t["_id"] for t in trash_list.json()["items"]]
-    r2 = await client.delete("/admin/users/trash", params={"ids": ids}, headers=h)
+    r2 = await client.post("/admin/users/trash/purge", json={"ids": ids}, headers=h)
     assert r2.json()["purged"] == 2
     assert await db.trash.count_documents({}) == 0
     assert await db.messages.count_documents({}) == 0
