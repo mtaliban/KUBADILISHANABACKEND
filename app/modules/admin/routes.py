@@ -1499,13 +1499,14 @@ async def admin_trash_restore(user_id: str, admin=Depends(current_admin)):
     doc = await db.trash.find_one({"_id": oid})
     if not doc:
         raise HTTPException(404, "User not found in trash")
-    already_active = await db.users.find_one({"_id": oid}, {"_id": 1})
-    if not already_active:
-        doc.pop("trashed_at", None); doc.pop("trashed_by", None)
-        try:
-            await db.users.insert_one(doc)
-        except Exception:
-            pass  # phone ipo tayari kwa mtu mwingine — futa trash tu
+    doc.pop("trashed_at", None); doc.pop("trashed_by", None)
+    doc.pop("_id", None)  # MongoDB inaunda _id mpya — hakuna _id conflict
+    inserted = False
+    try:
+        result = await db.users.insert_one(doc)
+        inserted = True
+    except Exception:
+        pass  # phone ipo tayari kwa mtu mwingine — futa trash tu
     await db.trash.delete_one({"_id": oid})
     await _bust_admin_caches()
     publish(TOPIC_USER_UPDATED_BY_ADMIN, {
@@ -1513,7 +1514,7 @@ async def admin_trash_restore(user_id: str, admin=Depends(current_admin)):
         "changed_fields": ["restored"], "status": "active",
         "occurred_at": datetime.now(timezone.utc).isoformat(),
     })
-    return {"ok": True, "restored_user_id": user_id}
+    return {"ok": True, "restored_user_id": user_id, "inserted": inserted}
 
 
 @router.delete("/users/trash/{user_id}")
@@ -1578,34 +1579,35 @@ async def admin_trash_restore_bulk(body: BulkIds, _=Depends(current_admin)):
     """Rudisha watumiaji wengi wa trash kwa pamoja (bulk)."""
     valid_oids = [ObjectId(uid) for uid in body.ids if _is_valid_object_id(uid)]
     if not valid_oids:
-        return {"ok": True, "restored": 0}
+        return {"ok": True, "restored": 0, "conflicts": 0}
     db = get_db()
     docs = await db.trash.find({"_id": {"$in": valid_oids}}).to_list(None)
     if not docs:
-        return {"ok": True, "restored": 0}
-    # Angalia ni akina nani wako tayari kwenye users (hawahitaji kuinsertiwa)
-    all_oids = [d["_id"] for d in docs]
-    existing_ids = {u["_id"] async for u in db.users.find({"_id": {"$in": all_oids}}, {"_id": 1})}
+        return {"ok": True, "restored": 0, "conflicts": 0}
+    trash_oids = [d["_id"] for d in docs]
+    # Pop _id na metadata — MongoDB inaunda _id mpya kwa kila mtu (hakuna _id conflict)
     to_insert = []
     for d in docs:
         d.pop("trashed_at", None); d.pop("trashed_by", None)
-        if d["_id"] not in existing_ids:
-            to_insert.append(d)
+        d.pop("_id", None)
+        to_insert.append(d)
+    inserted_count = 0
     if to_insert:
         from pymongo.errors import BulkWriteError
         try:
-            await db.users.insert_many(to_insert, ordered=False)
-        except BulkWriteError:
-            pass
-    restored_ids = [str(d["_id"]) for d in docs]
-    await db.trash.delete_many({"_id": {"$in": valid_oids}})
+            result = await db.users.insert_many(to_insert, ordered=False)
+            inserted_count = len(result.inserted_ids)
+        except BulkWriteError as e:
+            inserted_count = e.details.get("nInserted", 0)
+    conflicts = len(docs) - inserted_count
+    await db.trash.delete_many({"_id": {"$in": trash_oids}})
     publish(TOPIC_USER_UPDATED_BY_ADMIN, {
-        "event": "user.updated_by_admin", "user_ids": restored_ids,
+        "event": "user.updated_by_admin", "user_ids": [str(o) for o in trash_oids],
         "changed_fields": ["restored"], "status": "active",
         "occurred_at": datetime.now(timezone.utc).isoformat(),
     })
     await _bust_admin_caches()
-    return {"ok": True, "restored": len(restored_ids)}
+    return {"ok": True, "restored": inserted_count, "conflicts": conflicts}
 
 
 @router.delete("/users/{user_id}")
