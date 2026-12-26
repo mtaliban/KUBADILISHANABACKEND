@@ -168,15 +168,31 @@ async def preview_announcement(body: AnnouncementCreate, _=Depends(current_admin
 async def send_announcement(body: AnnouncementCreate, admin=Depends(current_admin)):
     """Tuma SMS kwa walengwa wote wanaofaa."""
     db = get_db()
+    from ...services.sms import sms_enabled
+    sms_requested = "sms" in (body.channels or [])
     # Angalia salio la AT kabla ya kutuma SMS
-    if "sms" in (body.channels or []):
-        from ...services.sms import sms_enabled
-        if sms_enabled():
-            balance = get_at_balance()
-            logger.info("AT balance check: %s", balance)
-            if balance is not None and balance <= 0:
-                raise HTTPException(402, f"Salio la Africa's Talking haitoshi (USD {balance:.2f}). Tia salio kwanza kabla ya kutuma SMS.")
+    if sms_requested and sms_enabled():
+        balance = get_at_balance()
+        logger.info("AT balance check: %s", balance)
+        if balance is not None and balance <= 0:
+            raise HTTPException(402, f"Salio la Africa's Talking haitoshi (USD {balance:.2f}). Tia salio kwanza kabla ya kutuma SMS.")
     recipients = await _resolve_recipients(db, body)
+
+    # Tuma SMS KABLA ya kuhifadhi — ikiwa AT inasema 0 zilizotumwa, acha mara moja.
+    # Usihifadhi tangazo ambazo halikutumwa kwa sababu ya tatizo la AT.
+    sms_sent = 0
+    if sms_requested and sms_enabled() and recipients:
+        sms_sent = await asyncio.to_thread(
+            _broadcast, recipients, body.title.strip(), body.message.strip(), body.link, body.channels
+        )
+        if sms_sent == 0:
+            raise HTTPException(
+                502,
+                "Africa's Talking haikutuma SMS yoyote (0 kati ya zilizopangwa). "
+                "Angalia salio la akaunti ya AT au uhakikishe namba za simu ni sahihi. "
+                "Tangazo halijahifadhiwa."
+            )
+
     now = datetime.now(timezone.utc)
     aud_store = [a for a in (body.audiences or []) if a] or (
         [body.audience] if body.audience else ["all"])
@@ -192,7 +208,6 @@ async def send_announcement(body: AnnouncementCreate, admin=Depends(current_admi
         "audiences": aud_store,
         "target_user_id": body.target_user_id,
         "channels": notify.normalise_channels(body.channels),
-        # Vichujio vilivyotumiwa
         "destination_region_ids": body.destination_region_ids,
         "registered_from": body.registered_from,
         "registered_to": body.registered_to,
@@ -216,11 +231,6 @@ async def send_announcement(body: AnnouncementCreate, admin=Depends(current_admi
             "title": doc["title"], "message": doc["message"],
             "audience": doc["audience"], "created_at": now.isoformat(), "user_id": uid,
         })
-    # Tuma SMS synchronously (thread pool) ili tupate idadi halisi ya zilizotumwa
-    sms_sent = await asyncio.to_thread(
-        _broadcast, recipients, doc["title"], doc["message"], doc["link"], doc["channels"]
-    )
-
     return {
         "announcement_id": ann_id,
         "sent_to": len(recipients),
@@ -325,13 +335,31 @@ async def resend_announcement(announcement_id: str, admin=Depends(current_admin)
         link=doc.get("link"),
     )
     recipients = await _resolve_recipients(db, body)
+
+    # Tuma SMS KABLA ya kuhifadhi — kama AT inasema 0, acha mara moja
+    from ...services.sms import sms_enabled
+    channels_norm = notify.normalise_channels(body.channels)
+    sms_requested = "sms" in (body.channels or [])
+    sms_sent = 0
+    if sms_requested and sms_enabled() and recipients:
+        sms_sent = await asyncio.to_thread(
+            _broadcast, recipients, body.title, body.message, body.link, body.channels
+        )
+        if sms_sent == 0:
+            raise HTTPException(
+                502,
+                "Africa's Talking haikutuma SMS yoyote (0 kati ya zilizopangwa). "
+                "Angalia salio la akaunti ya AT au uhakikishe namba za simu ni sahihi. "
+                "Tangazo halijahifadhiwa."
+            )
+
     now = datetime.now(timezone.utc)
     new_doc = {
         "title": body.title,
         "message": body.message,
         "audience": body.audience,
         "audiences": body.audiences or [body.audience],
-        "channels": notify.normalise_channels(body.channels),
+        "channels": channels_norm,
         "destination_region_ids": body.destination_region_ids,
         "registered_from": body.registered_from,
         "registered_to": body.registered_to,
@@ -362,9 +390,6 @@ async def resend_announcement(announcement_id: str, admin=Depends(current_admin)
     }
     for uid in recipients:
         publish(f"{TOPIC_ANNOUNCEMENT}/{uid}", {**base, "user_id": uid})
-    sms_sent = await asyncio.to_thread(
-        _broadcast, recipients, new_doc["title"], new_doc["message"], new_doc["link"], new_doc["channels"]
-    )
     return {
         "announcement_id": ann_id,
         "sent_to": len(recipients),
