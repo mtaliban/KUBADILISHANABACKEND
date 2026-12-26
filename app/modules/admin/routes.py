@@ -3579,6 +3579,11 @@ async def set_has_match_prompt(body: HasMatchPromptSettings, _=Depends(current_a
         {"$set": {"enabled": body.enabled, "updated_at": datetime.now(timezone.utc)}},
         upsert=True,
     )
+    publish(TOPIC_SETTINGS_CHANGED, {
+        "event": "settings.changed",
+        "setting": "has_match_prompt",
+        "enabled": body.enabled,
+    })
     return {"ok": True, "enabled": body.enabled}
 
 
