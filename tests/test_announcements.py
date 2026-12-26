@@ -93,7 +93,8 @@ async def test_announcement_flow_all_audience(app, db, client, captured_events):
     admin_token = create_access_token(str(donor["_id"]))
 
     r = await client.post("/admin/announcements",
-                          json={"title": "Karibu wote", "message": "Tangazo la jumla", "audience": "all"},
+                          json={"title": "Karibu wote", "message": "Tangazo la jumla", "audience": "all",
+                                "channels": ["app"]},
                           headers=_auth(admin_token))
     assert r.status_code == 200, r.text
     body = r.json()
@@ -141,7 +142,7 @@ async def test_announcement_targeted_category(app, db, client):
     with patch("app.modules.announcements.routes.publish"):
         r = await client.post("/admin/announcements",
                               json={"title": "Kwa Walimu", "message": "Mkutano wa walimu",
-                                    "audience": "education"},
+                                    "audience": "education", "channels": ["app"]},
                               headers=_auth(admin_token))
         assert r.status_code == 200, r.text
         assert r.json()["sent_to"] == 1
@@ -165,7 +166,8 @@ async def test_announcement_single_user_and_guard(app, db, client):
     with patch("app.modules.announcements.routes.publish"):
         r = await client.post("/admin/announcements",
                               json={"title": "Kwako tu", "message": "Ujumbe maalum",
-                                    "audience": "user", "target_user_id": str(target["_id"])},
+                                    "audience": "user", "target_user_id": str(target["_id"]),
+                                    "channels": ["app"]},
                               headers=_auth(admin_tok))
         assert r.status_code == 200, r.text
         assert r.json()["sent_to"] == 1

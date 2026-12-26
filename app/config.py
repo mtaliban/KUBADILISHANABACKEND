@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     # JWT
     jwt_secret: str = "change-me-in-production"
     jwt_alg: str = "HS256"
-    jwt_expire_hours: int = 24
+    jwt_expire_hours: int = 8760
 
     # CORS
     cors_origins: str = "http://localhost:3000,http://localhost:5173,https://exchangefrontend-c6tm.vercel.app,https://exchangefrontend-kubadilishana.vercel.app,https://esstranfer.com,http://13.51.176.163:3000"

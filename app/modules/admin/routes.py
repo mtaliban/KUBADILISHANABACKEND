@@ -227,6 +227,12 @@ class AdminCreateUser(BaseModel):
     desired_destinations: list[dict] = Field(default_factory=list)
     is_verified: bool = False
     employment_sector: str | None = None
+    salary_grade: str | None = None
+    education_level: str | None = None
+    fani: str | None = None
+    institution_name: str | None = None
+    cheo: str | None = None
+    years_of_service: int | None = None
 
 
 @router.post("/users", status_code=201)
@@ -288,6 +294,12 @@ async def admin_create_user(body: AdminCreateUser, _=Depends(current_admin)):
         "cadre_code": body.cadre_code, "cadre_display": cadre_display,
         "subjects": body.subjects,
         "employment_sector": body.employment_sector,
+        "salary_grade": body.salary_grade,
+        "education_level": body.education_level,
+        "fani": body.fani,
+        "institution_name": body.institution_name,
+        "cheo": body.cheo,
+        "years_of_service": body.years_of_service,
         "current_station": body.current_station,
         "desired_destinations": body.desired_destinations,
         "status": body.status, "is_verified": body.is_verified or _is_default_name(body.full_name),
@@ -1357,6 +1369,12 @@ class AdminUpdateUser(BaseModel):
     is_verified: bool | None = None
     is_admin: bool | None = None
     employment_sector: str | None = None
+    salary_grade: str | None = None
+    education_level: str | None = None
+    fani: str | None = None
+    institution_name: str | None = None
+    cheo: str | None = None
+    years_of_service: int | None = None
     new_password: str | None = Field(None, min_length=6)
 
 
@@ -1590,10 +1608,10 @@ async def admin_delete_user(user_id: str, admin=Depends(current_admin)):
 
 
 class BulkUsersRequest(BaseModel):
-    """Bulk actions kwenye Watumiaji: delete / disable / enable kwa watu wengi
+    """Bulk actions kwenye Watumiaji: delete / disable / enable / mark_amepata kwa watu wengi
     kwa pamoja (select-all + kituo cha kuchagua wengi)."""
     user_ids: list[str] = Field(..., min_length=1, max_length=500)
-    action: Literal["delete", "disable", "enable"]
+    action: Literal["delete", "disable", "enable", "mark_amepata"]
 
 
 @router.post("/users/bulk")
@@ -1627,6 +1645,13 @@ async def admin_bulk_users(body: BulkUsersRequest, admin=Depends(current_admin))
             await _push_ws(uid, {
                 "event": "account.deleted", "user_id": uid,
                 "message": "Akaunti yako imefutwa na admin.",
+                "occurred_at": now.isoformat(),
+            })
+        elif body.action == "mark_amepata":
+            await db.users.update_one({"_id": u["_id"]}, {"$set": {"has_match": "amepata", "updated_at": now}})
+            publish(TOPIC_USER_UPDATED_BY_ADMIN, {
+                "event": "user.updated_by_admin", "user_id": uid,
+                "changed_fields": ["has_match"], "has_match": "amepata",
                 "occurred_at": now.isoformat(),
             })
         else:

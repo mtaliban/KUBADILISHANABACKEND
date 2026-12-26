@@ -33,7 +33,7 @@ SEED_CADRES = [
     {"code":"TEACHER_PRIMARY",   "category":"education","display_name":"Mwalimu wa Elimu ya Msingi",               "requires_subjects":False,"level":"Primary",   "sector":"tamisemi","salary_scheme":"TGTS"},
     {"code":"TEACHER_SECONDARY", "category":"education","display_name":"Mwalimu wa Elimu ya Sekondari",            "requires_subjects":True, "level":"Secondary", "sector":"tamisemi","salary_scheme":"TGTS"},
     {"code":"TEACHER_SPECIAL",   "category":"education","display_name":"Mwalimu wa Elimu ya Pekee (Special Needs)","requires_subjects":False,"level":"Primary",   "sector":"tamisemi","salary_scheme":"TGTS"},
-    {"code":"LAB_TECH_SCHOOL",   "category":"education","display_name":"Lab Technician (Shule ya Sekondari)",       "requires_subjects":False,"level":"Secondary", "sector":"tamisemi","salary_scheme":"TGS"},
+    {"code":"LAB_TECH_SCHOOL",   "category":"education","display_name":"Lab Technician (Shule)",                  "requires_subjects":False,"level":"LabTech",   "sector":"tamisemi","salary_scheme":"TGS"},
     # TCU — PUTS 1-6, cheo 1:1 na ngazi
     {"code":"PUTS_1","category":"tcu","display_name":"Tutorial Assistant",  "requires_subjects":False,"sector":"tcu","salary_scheme":"PUTS","salary_grade":"PUTS 1"},
     {"code":"PUTS_2","category":"tcu","display_name":"Assistant Lecturer",  "requires_subjects":False,"sector":"tcu","salary_scheme":"PUTS","salary_grade":"PUTS 2"},
