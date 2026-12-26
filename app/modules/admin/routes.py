@@ -1533,9 +1533,14 @@ async def admin_trash_purge(user_id: str, _=Depends(current_admin)):
     return {"ok": True, "purged_user_id": uid}
 
 
-@router.delete("/users/trash")
-async def admin_trash_purge_bulk(ids: list[str] = Query(...), _=Depends(current_admin)):
+class BulkIds(BaseModel):
+    ids: list[str]
+
+
+@router.post("/users/trash/purge")
+async def admin_trash_purge_bulk(body: BulkIds, _=Depends(current_admin)):
     """Futa KABISA watumiaji wengi wa trash kwa pamoja (checkbox)."""
+    ids = body.ids
     db = get_db()
     purged = 0
     for uid in ids:
@@ -1558,8 +1563,9 @@ async def admin_trash_purge_bulk(ids: list[str] = Query(...), _=Depends(current_
 
 
 @router.post("/users/trash/restore")
-async def admin_trash_restore_bulk(ids: list[str] = Query(...), _=Depends(current_admin)):
+async def admin_trash_restore_bulk(body: BulkIds, _=Depends(current_admin)):
     """Rudisha watumiaji wengi wa trash kwa pamoja."""
+    ids = body.ids
     db = get_db()
     restored = 0
     for uid in ids:
