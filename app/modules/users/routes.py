@@ -218,8 +218,12 @@ async def recent_users(_=Depends(current_user), limit: int = Query(15, le=50)):
     db = get_db()
     cur = db.users.find(
         {"status": "active"},
-        {"full_name": 1, "phone_primary": 1, "cadre_display": 1, "category": 1,
-         "cadre_code": 1, "current_station": 1, "desired_destinations": 1,
+        {"full_name": 1, "phone_primary": 1, "phone_alt": 1, "phone_whatsapp": 1,
+         "cadre_display": 1, "category": 1, "cadre_code": 1,
+         "current_station": 1, "desired_destinations": 1,
+         "employment_sector": 1, "salary_grade": 1, "education_level": 1,
+         "years_of_service": 1, "has_match": 1, "subjects": 1,
+         "fani": 1, "cheo": 1, "institution_name": 1, "is_verified": 1,
          "created_at": 1, "last_seen_at": 1, "is_admin": 1},
     ).sort("created_at", -1).limit(limit)
     out = []
@@ -228,8 +232,19 @@ async def recent_users(_=Depends(current_user), limit: int = Query(15, le=50)):
             continue
         out.append({
             "user_id": str(u["_id"]), "full_name": u["full_name"],
-            "phone_primary": u["phone_primary"], "cadre_display": u.get("cadre_display"),
+            "phone_primary": u["phone_primary"], "phone_alt": u.get("phone_alt"),
+            "phone_whatsapp": u.get("phone_whatsapp"),
+            "cadre_display": u.get("cadre_display"),
             "cadre_code": u.get("cadre_code"), "category": u["category"],
+            "employment_sector": u.get("employment_sector"),
+            "salary_grade": u.get("salary_grade"),
+            "education_level": u.get("education_level"),
+            "years_of_service": u.get("years_of_service"),
+            "has_match": u.get("has_match", False),
+            "subjects": u.get("subjects", []),
+            "fani": u.get("fani"), "cheo": u.get("cheo"),
+            "institution_name": u.get("institution_name"),
+            "is_verified": u.get("is_verified", False),
             "current_station": u.get("current_station"),
             "desired_destinations": u.get("desired_destinations", []),
             "created_at": u.get("created_at"), "last_seen_at": u.get("last_seen_at"),
