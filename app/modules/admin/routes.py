@@ -3692,6 +3692,24 @@ async def admin_wamepata(
     return {"total": total, "users": users}
 
 
+@router.post("/users/wamepata/reset")
+async def reset_amepata(body: BulkIds, _=Depends(current_admin)):
+    """Rudisha users walioweka 'amepata' kuwa hawajapata tena.
+    ids=[]: reset wote. ids=[...]: reset wale tu."""
+    db = get_db()
+    if body.ids:
+        oids = [ObjectId(uid) for uid in body.ids if _is_valid_object_id(uid)]
+        q = {"_id": {"$in": oids}}
+    else:
+        q = {"has_match": "amepata", "is_admin": {"$ne": True}}
+    result = await db.users.update_many(
+        q,
+        {"$unset": {"has_match": ""}, "$set": {"updated_at": datetime.now(timezone.utc)}},
+    )
+    await _bust_admin_caches()
+    return {"ok": True, "reset": result.modified_count}
+
+
 @router.post("/users/reset-has-match")
 async def reset_has_match_for_prompt(_=Depends(current_admin)):
     """Futa has_match kwa users wote wasio 'amepata' — wataona prompt tena.
