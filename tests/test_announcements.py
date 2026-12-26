@@ -35,6 +35,9 @@ def app(db, monkeypatch):
     async def _fake_cached(key, loader, ttl=None):
         return await loader()
     monkeypatch.setattr(ann_routes, "cached", _fake_cached)
+    # SMS disabled in tests — no real AT calls regardless of account balance
+    import app.services.sms as _sms
+    monkeypatch.setattr(_sms, "sms_enabled", lambda: False)
     return application
 
 
