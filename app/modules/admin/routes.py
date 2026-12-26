@@ -1499,9 +1499,10 @@ async def admin_trash_restore(user_id: str, admin=Depends(current_admin)):
     doc = await db.trash.find_one({"_id": oid})
     if not doc:
         raise HTTPException(404, "User not found in trash")
-    doc.pop("trashed_at", None); doc.pop("trashed_by", None)
-    # Rudisha kwa _id ya asili (replace_one+upsert inashughulikia kesi zote)
-    await db.users.replace_one({"_id": oid}, doc, upsert=True)
+    already_active = await db.users.find_one({"_id": oid}, {"_id": 1})
+    if not already_active:
+        doc.pop("trashed_at", None); doc.pop("trashed_by", None)
+        await db.users.insert_one(doc)
     await db.trash.delete_one({"_id": oid})
     await _bust_admin_caches()
     publish(TOPIC_USER_UPDATED_BY_ADMIN, {
@@ -1579,11 +1580,20 @@ async def admin_trash_restore_bulk(body: BulkIds, _=Depends(current_admin)):
     docs = await db.trash.find({"_id": {"$in": valid_oids}}).to_list(None)
     if not docs:
         return {"ok": True, "restored": 0}
-    # replace_one+upsert kwa kila mtu — inashughulikia kesi zote bila DuplicateKeyError
+    # Angalia ni akina nani wako tayari kwenye users (hawahitaji kuinsertiwa)
+    all_oids = [d["_id"] for d in docs]
+    existing_ids = {u["_id"] async for u in db.users.find({"_id": {"$in": all_oids}}, {"_id": 1})}
+    to_insert = []
     for d in docs:
-        oid = d["_id"]
         d.pop("trashed_at", None); d.pop("trashed_by", None)
-        await db.users.replace_one({"_id": oid}, d, upsert=True)
+        if d["_id"] not in existing_ids:
+            to_insert.append(d)
+    if to_insert:
+        from pymongo.errors import BulkWriteError
+        try:
+            await db.users.insert_many(to_insert, ordered=False)
+        except BulkWriteError:
+            pass
     restored_ids = [str(d["_id"]) for d in docs]
     await db.trash.delete_many({"_id": {"$in": valid_oids}})
     publish(TOPIC_USER_UPDATED_BY_ADMIN, {
