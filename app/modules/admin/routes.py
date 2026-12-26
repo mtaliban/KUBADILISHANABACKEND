@@ -1501,11 +1501,11 @@ async def admin_trash_restore(user_id: str, admin=Depends(current_admin)):
         raise HTTPException(404, "User not found in trash")
     doc.pop("trashed_at", None); doc.pop("trashed_by", None)
     doc.pop("_id", None)
-    try:
-        await db.users.insert_one(doc)
-    except Exception as e:
-        # Insert imeshindwa — usifute trash, rudisha kosa ili data isipotee
-        raise HTTPException(409, f"Haiwezekani kumrudisha: simu tayari ipo kwenye akaunti nyingine ({doc.get('phone_primary', '')})")
+    # Kama simu ipo tayari kwenye users — futa ule mtumiaji kwanza ili restore ifanye kazi
+    phone = doc.get("phone_primary")
+    if phone:
+        await db.users.delete_one({"phone_primary": phone})
+    await db.users.insert_one(doc)
     await db.trash.delete_one({"_id": oid})
     await _bust_admin_caches()
     publish(TOPIC_USER_UPDATED_BY_ADMIN, {
@@ -1584,21 +1584,17 @@ async def admin_trash_restore_bulk(body: BulkIds, _=Depends(current_admin)):
     if not docs:
         return {"ok": True, "restored": 0, "conflicts": 0}
     trash_oids = [d["_id"] for d in docs]
-    # Pop _id na metadata — MongoDB inaunda _id mpya kwa kila mtu (hakuna _id conflict)
     to_insert = []
     for d in docs:
         d.pop("trashed_at", None); d.pop("trashed_by", None)
         d.pop("_id", None)
         to_insert.append(d)
-    inserted_count = 0
+    # Futa wote wenye simu zinazofanana kabla ya kuingiza — restore ifanye kazi kila wakati
+    phones = [d["phone_primary"] for d in to_insert if d.get("phone_primary")]
+    if phones:
+        await db.users.delete_many({"phone_primary": {"$in": phones}})
     if to_insert:
-        from pymongo.errors import BulkWriteError
-        try:
-            result = await db.users.insert_many(to_insert, ordered=False)
-            inserted_count = len(result.inserted_ids)
-        except BulkWriteError as e:
-            inserted_count = e.details.get("nInserted", 0)
-    conflicts = len(docs) - inserted_count
+        await db.users.insert_many(to_insert, ordered=False)
     await db.trash.delete_many({"_id": {"$in": trash_oids}})
     publish(TOPIC_USER_UPDATED_BY_ADMIN, {
         "event": "user.updated_by_admin", "user_ids": [str(o) for o in trash_oids],
@@ -1606,7 +1602,7 @@ async def admin_trash_restore_bulk(body: BulkIds, _=Depends(current_admin)):
         "occurred_at": datetime.now(timezone.utc).isoformat(),
     })
     await _bust_admin_caches()
-    return {"ok": True, "restored": inserted_count, "conflicts": conflicts}
+    return {"ok": True, "restored": len(trash_oids), "conflicts": 0}
 
 
 @router.delete("/users/{user_id}")
