@@ -1500,13 +1500,12 @@ async def admin_trash_restore(user_id: str, admin=Depends(current_admin)):
     if not doc:
         raise HTTPException(404, "User not found in trash")
     doc.pop("trashed_at", None); doc.pop("trashed_by", None)
-    doc.pop("_id", None)  # MongoDB inaunda _id mpya — hakuna _id conflict
-    inserted = False
+    doc.pop("_id", None)
     try:
-        result = await db.users.insert_one(doc)
-        inserted = True
-    except Exception:
-        pass  # phone ipo tayari kwa mtu mwingine — futa trash tu
+        await db.users.insert_one(doc)
+    except Exception as e:
+        # Insert imeshindwa — usifute trash, rudisha kosa ili data isipotee
+        raise HTTPException(409, f"Haiwezekani kumrudisha: simu tayari ipo kwenye akaunti nyingine ({doc.get('phone_primary', '')})")
     await db.trash.delete_one({"_id": oid})
     await _bust_admin_caches()
     publish(TOPIC_USER_UPDATED_BY_ADMIN, {
@@ -1514,7 +1513,7 @@ async def admin_trash_restore(user_id: str, admin=Depends(current_admin)):
         "changed_fields": ["restored"], "status": "active",
         "occurred_at": datetime.now(timezone.utc).isoformat(),
     })
-    return {"ok": True, "restored_user_id": user_id, "inserted": inserted}
+    return {"ok": True, "restored_user_id": user_id, "inserted": True}
 
 
 @router.delete("/users/trash/{user_id}")
