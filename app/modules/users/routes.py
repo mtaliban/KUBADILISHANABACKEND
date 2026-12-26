@@ -350,6 +350,8 @@ async def waliopata(
         users.append({
             "user_id": str(u["_id"]),
             "full_name": u["full_name"],
+            "phone_primary": u.get("phone_primary"),
+            "phone_alt": u.get("phone_alt"),
             "cadre_display": u.get("cadre_display"),
             "cadre_code": u.get("cadre_code"),
             "category": u.get("category"),
