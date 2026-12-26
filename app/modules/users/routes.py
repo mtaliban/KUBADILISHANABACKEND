@@ -500,4 +500,8 @@ async def needs_prompt(user=Depends(current_user)):
         "needs_profile_completion": bool(missing_fields),
         "needs_has_match_prompt": needs_has_match,
         "missing_fields": missing_fields,
+        "_debug": {
+            "hmp_setting_enabled": hmp_enabled,
+            "user_has_match": user.get("has_match"),
+        },
     }
