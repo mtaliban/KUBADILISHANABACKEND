@@ -1502,7 +1502,10 @@ async def admin_trash_restore(user_id: str, admin=Depends(current_admin)):
     already_active = await db.users.find_one({"_id": oid}, {"_id": 1})
     if not already_active:
         doc.pop("trashed_at", None); doc.pop("trashed_by", None)
-        await db.users.insert_one(doc)
+        try:
+            await db.users.insert_one(doc)
+        except Exception:
+            pass  # phone ipo tayari kwa mtu mwingine — futa trash tu
     await db.trash.delete_one({"_id": oid})
     await _bust_admin_caches()
     publish(TOPIC_USER_UPDATED_BY_ADMIN, {
