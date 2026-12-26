@@ -1494,6 +1494,7 @@ async def admin_trash_list(_=Depends(current_admin), q: Optional[str] = None,
 
 @router.post("/users/trash/{user_id}/restore")
 async def admin_trash_restore(user_id: str, admin=Depends(current_admin)):
+    from pymongo.errors import DuplicateKeyError as MongoDupKey
     db = get_db()
     oid = _as_object_id(user_id)
     doc = await db.trash.find_one({"_id": oid})
@@ -1501,10 +1502,15 @@ async def admin_trash_restore(user_id: str, admin=Depends(current_admin)):
         raise HTTPException(404, "User not found in trash")
     doc.pop("trashed_at", None); doc.pop("trashed_by", None)
     doc.pop("_id", None)
-    await db.users.insert_one(doc)
+    try:
+        await db.users.insert_one(doc)
+    except MongoDupKey:
+        # Mtu alisajiliwa tena — futa tu kwenye trash
+        await db.trash.delete_one({"_id": oid})
+        await _bust_admin_caches()
+        return {"ok": True, "restored_user_id": user_id, "note": "already_registered"}
     await db.trash.delete_one({"_id": oid})
     await _bust_admin_caches()
-    # Restore inarudisha mtu kwenye board/matches — recompute papo hapo.
     publish(TOPIC_USER_UPDATED_BY_ADMIN, {
         "event": "user.updated_by_admin", "user_id": user_id,
         "changed_fields": ["restored"], "status": "active",
