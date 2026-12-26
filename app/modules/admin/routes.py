@@ -1494,21 +1494,14 @@ async def admin_trash_list(_=Depends(current_admin), q: Optional[str] = None,
 
 @router.post("/users/trash/{user_id}/restore")
 async def admin_trash_restore(user_id: str, admin=Depends(current_admin)):
-    from pymongo.errors import DuplicateKeyError as MongoDupKey
     db = get_db()
     oid = _as_object_id(user_id)
     doc = await db.trash.find_one({"_id": oid})
     if not doc:
         raise HTTPException(404, "User not found in trash")
     doc.pop("trashed_at", None); doc.pop("trashed_by", None)
-    doc.pop("_id", None)
-    try:
-        await db.users.insert_one(doc)
-    except MongoDupKey:
-        # Mtu alisajiliwa tena — futa tu kwenye trash
-        await db.trash.delete_one({"_id": oid})
-        await _bust_admin_caches()
-        return {"ok": True, "restored_user_id": user_id, "note": "already_registered"}
+    # Rudisha kwa _id ya asili (replace_one+upsert inashughulikia kesi zote)
+    await db.users.replace_one({"_id": oid}, doc, upsert=True)
     await db.trash.delete_one({"_id": oid})
     await _bust_admin_caches()
     publish(TOPIC_USER_UPDATED_BY_ADMIN, {
@@ -1579,7 +1572,6 @@ async def admin_trash_purge_bulk(body: BulkIds, _=Depends(current_admin)):
 @router.post("/users/trash/restore")
 async def admin_trash_restore_bulk(body: BulkIds, _=Depends(current_admin)):
     """Rudisha watumiaji wengi wa trash kwa pamoja (bulk)."""
-    from pymongo.errors import BulkWriteError
     valid_oids = [ObjectId(uid) for uid in body.ids if _is_valid_object_id(uid)]
     if not valid_oids:
         return {"ok": True, "restored": 0}
@@ -1587,23 +1579,13 @@ async def admin_trash_restore_bulk(body: BulkIds, _=Depends(current_admin)):
     docs = await db.trash.find({"_id": {"$in": valid_oids}}).to_list(None)
     if not docs:
         return {"ok": True, "restored": 0}
-    restored_ids = [str(d["_id"]) for d in docs]
-    # Achana na wale ambao phone_primary yao ipo tayari kwenye users
-    existing = {u["phone_primary"] async for u in db.users.find(
-        {"phone_primary": {"$in": [d.get("phone_primary") for d in docs]}},
-        {"phone_primary": 1}
-    )}
-    to_insert = []
+    # replace_one+upsert kwa kila mtu — inashughulikia kesi zote bila DuplicateKeyError
     for d in docs:
-        d.pop("trashed_at", None); d.pop("trashed_by", None); d.pop("_id", None)
-        if d.get("phone_primary") not in existing:
-            to_insert.append(d)
-    if to_insert:
-        try:
-            await db.users.insert_many(to_insert, ordered=False)
-        except BulkWriteError:
-            pass
-    await db.trash.delete_many({"_id": {"$in": [ObjectId(uid) for uid in restored_ids]}})
+        oid = d["_id"]
+        d.pop("trashed_at", None); d.pop("trashed_by", None)
+        await db.users.replace_one({"_id": oid}, d, upsert=True)
+    restored_ids = [str(d["_id"]) for d in docs]
+    await db.trash.delete_many({"_id": {"$in": valid_oids}})
     publish(TOPIC_USER_UPDATED_BY_ADMIN, {
         "event": "user.updated_by_admin", "user_ids": restored_ids,
         "changed_fields": ["restored"], "status": "active",
