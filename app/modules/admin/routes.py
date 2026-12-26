@@ -1573,6 +1573,7 @@ async def admin_trash_purge_bulk(body: BulkIds, _=Depends(current_admin)):
 @router.post("/users/trash/restore")
 async def admin_trash_restore_bulk(body: BulkIds, _=Depends(current_admin)):
     """Rudisha watumiaji wengi wa trash kwa pamoja (bulk)."""
+    from pymongo.errors import BulkWriteError
     valid_oids = [ObjectId(uid) for uid in body.ids if _is_valid_object_id(uid)]
     if not valid_oids:
         return {"ok": True, "restored": 0}
@@ -1581,9 +1582,21 @@ async def admin_trash_restore_bulk(body: BulkIds, _=Depends(current_admin)):
     if not docs:
         return {"ok": True, "restored": 0}
     restored_ids = [str(d["_id"]) for d in docs]
+    # Achana na wale ambao phone_primary yao ipo tayari kwenye users
+    existing = {u["phone_primary"] async for u in db.users.find(
+        {"phone_primary": {"$in": [d.get("phone_primary") for d in docs]}},
+        {"phone_primary": 1}
+    )}
+    to_insert = []
     for d in docs:
         d.pop("trashed_at", None); d.pop("trashed_by", None); d.pop("_id", None)
-    await db.users.insert_many(docs, ordered=False)
+        if d.get("phone_primary") not in existing:
+            to_insert.append(d)
+    if to_insert:
+        try:
+            await db.users.insert_many(to_insert, ordered=False)
+        except BulkWriteError:
+            pass
     await db.trash.delete_many({"_id": {"$in": [ObjectId(uid) for uid in restored_ids]}})
     publish(TOPIC_USER_UPDATED_BY_ADMIN, {
         "event": "user.updated_by_admin", "user_ids": restored_ids,
