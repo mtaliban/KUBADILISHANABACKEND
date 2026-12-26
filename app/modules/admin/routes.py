@@ -3640,3 +3640,16 @@ async def admin_wamepata(
             "created_at": u.get("created_at"),
         })
     return {"total": total, "users": users}
+
+
+@router.post("/users/reset-has-match")
+async def reset_has_match_for_prompt(_=Depends(current_admin)):
+    """Futa has_match kwa users wote wasio 'amepata' — wataona prompt tena.
+    Inatumika baada ya admin kuweka has_match kwa makosa (k.m. kupitia edit modal).
+    Users walioweka 'amepata' hawagusiwi (wamepata mtu kweli)."""
+    db = get_db()
+    result = await db.users.update_many(
+        {"has_match": {"$in": ["hajapata", "hajajibu"]}, "is_admin": {"$ne": True}},
+        {"$unset": {"has_match": ""}, "$set": {"updated_at": datetime.now(timezone.utc)}},
+    )
+    return {"reset_count": result.modified_count, "ok": True}
