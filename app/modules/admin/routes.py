@@ -1539,54 +1539,59 @@ class BulkIds(BaseModel):
 
 @router.post("/users/trash/purge")
 async def admin_trash_purge_bulk(body: BulkIds, _=Depends(current_admin)):
-    """Futa KABISA watumiaji wengi wa trash kwa pamoja (checkbox)."""
-    ids = body.ids
+    """Futa KABISA watumiaji wengi wa trash kwa pamoja (bulk)."""
+    valid_oids = [ObjectId(uid) for uid in body.ids if _is_valid_object_id(uid)]
+    if not valid_oids:
+        return {"ok": True, "purged": 0}
     db = get_db()
-    purged = 0
-    for uid in ids:
-        if not _is_valid_object_id(uid):
-            continue
-        oid = ObjectId(uid)
-        doc = await db.trash.find_one({"_id": oid})
-        if not doc:
-            continue
-        await _purge_user_data(db, uid, oid)
-        await db.trash.delete_one({"_id": oid})
-        await db.matches.delete_many({"$or": [{"user_a_id": uid}, {"user_b_id": uid}]})
-        publish(TOPIC_USER_DELETED, {
-            "event": "user.deleted", "user_id": uid, "permanent": True,
-            "occurred_at": datetime.now(timezone.utc).isoformat(),
-        })
-        purged += 1
+    docs = await db.trash.find({"_id": {"$in": valid_oids}}, {"_id": 1}).to_list(None)
+    if not docs:
+        return {"ok": True, "purged": 0}
+    purged_oids = [d["_id"] for d in docs]
+    purged_ids = [str(o) for o in purged_oids]
+    id_filter = {"$or": [{"from_user_id": {"$in": purged_ids}}, {"to_user_id": {"$in": purged_ids}}]}
+    await asyncio.gather(
+        db.messages.delete_many(id_filter),
+        db.call_logs.delete_many(id_filter),
+        db.notifications.delete_many({"user_id": {"$in": purged_ids}}),
+        db.page_views.delete_many({"user_id": {"$in": purged_ids}}),
+        db.event_log.delete_many({"actor_user_id": {"$in": purged_ids}}),
+        db.login_otps.delete_many({"user_id": {"$in": purged_oids}}),
+        db.password_resets.delete_many({"user_id": {"$in": purged_oids}}),
+        db.email_verifications.delete_many({"user_id": {"$in": purged_oids}}),
+        db.matches.delete_many({"$or": [{"user_a_id": {"$in": purged_ids}}, {"user_b_id": {"$in": purged_ids}}]}),
+    )
+    await db.trash.delete_many({"_id": {"$in": purged_oids}})
+    publish(TOPIC_USER_DELETED, {
+        "event": "user.deleted", "user_ids": purged_ids, "permanent": True,
+        "occurred_at": datetime.now(timezone.utc).isoformat(),
+    })
     await _bust_admin_caches()
-    return {"ok": True, "purged": purged}
+    return {"ok": True, "purged": len(purged_ids)}
 
 
 @router.post("/users/trash/restore")
 async def admin_trash_restore_bulk(body: BulkIds, _=Depends(current_admin)):
-    """Rudisha watumiaji wengi wa trash kwa pamoja."""
-    ids = body.ids
+    """Rudisha watumiaji wengi wa trash kwa pamoja (bulk)."""
+    valid_oids = [ObjectId(uid) for uid in body.ids if _is_valid_object_id(uid)]
+    if not valid_oids:
+        return {"ok": True, "restored": 0}
     db = get_db()
-    restored = 0
-    for uid in ids:
-        if not _is_valid_object_id(uid):
-            continue
-        oid = ObjectId(uid)
-        doc = await db.trash.find_one({"_id": oid})
-        if not doc:
-            continue
-        doc.pop("trashed_at", None); doc.pop("trashed_by", None)
-        doc.pop("_id", None)
-        await db.users.insert_one(doc)
-        await db.trash.delete_one({"_id": oid})
-        publish(TOPIC_USER_UPDATED_BY_ADMIN, {
-            "event": "user.updated_by_admin", "user_id": uid,
-            "changed_fields": ["restored"], "status": "active",
-            "occurred_at": datetime.now(timezone.utc).isoformat(),
-        })
-        restored += 1
+    docs = await db.trash.find({"_id": {"$in": valid_oids}}).to_list(None)
+    if not docs:
+        return {"ok": True, "restored": 0}
+    restored_ids = [str(d["_id"]) for d in docs]
+    for d in docs:
+        d.pop("trashed_at", None); d.pop("trashed_by", None); d.pop("_id", None)
+    await db.users.insert_many(docs, ordered=False)
+    await db.trash.delete_many({"_id": {"$in": [ObjectId(uid) for uid in restored_ids]}})
+    publish(TOPIC_USER_UPDATED_BY_ADMIN, {
+        "event": "user.updated_by_admin", "user_ids": restored_ids,
+        "changed_fields": ["restored"], "status": "active",
+        "occurred_at": datetime.now(timezone.utc).isoformat(),
+    })
     await _bust_admin_caches()
-    return {"ok": True, "restored": restored}
+    return {"ok": True, "restored": len(restored_ids)}
 
 
 @router.delete("/users/{user_id}")
