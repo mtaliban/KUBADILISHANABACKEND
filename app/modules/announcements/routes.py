@@ -170,6 +170,9 @@ async def send_announcement(body: AnnouncementCreate, admin=Depends(current_admi
     db = get_db()
     from ...services.sms import sms_enabled
     sms_requested = "sms" in (body.channels or [])
+    # Kama SMS imehitajika lakini AT haijawekwa — acha kabla ya kuhifadhi
+    if sms_requested and not sms_enabled():
+        raise HTTPException(503, "SMS haiwezekani — Africa's Talking API key haijawekwa kwenye mfumo. Tangazo halijahifadhiwa.")
     # Angalia salio la AT kabla ya kutuma SMS
     if sms_requested and sms_enabled():
         balance = get_at_balance()
@@ -336,10 +339,12 @@ async def resend_announcement(announcement_id: str, admin=Depends(current_admin)
     )
     recipients = await _resolve_recipients(db, body)
 
-    # Tuma SMS KABLA ya kuhifadhi — kama AT inasema 0, acha mara moja
     from ...services.sms import sms_enabled
     channels_norm = notify.normalise_channels(body.channels)
     sms_requested = "sms" in (body.channels or [])
+    if sms_requested and not sms_enabled():
+        raise HTTPException(503, "SMS haiwezekani — Africa's Talking API key haijawekwa kwenye mfumo.")
+    # Tuma SMS KABLA ya kuhifadhi — kama AT inasema 0, acha mara moja
     sms_sent = 0
     if sms_requested and sms_enabled() and recipients:
         sms_sent = await asyncio.to_thread(
