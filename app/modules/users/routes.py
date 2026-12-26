@@ -296,7 +296,7 @@ async def waliopata(
     is_verified_filter: Optional[bool] = Query(None),
     q: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
-    limit: int = Query(50, le=200),
+    limit: int = Query(50, le=500),
 ):
     """Watumiaji wote ambao wamepata mwenzi wa kubadilishana (has_match=amepata)."""
     db = get_db()

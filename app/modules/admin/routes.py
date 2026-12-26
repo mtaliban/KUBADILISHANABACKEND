@@ -1167,7 +1167,7 @@ async def incoming_users(_=Depends(current_admin),
                          source_region_id: Optional[int] = None,
                          destination_district_id: Optional[int] = None,
                          q: Optional[str] = None,
-                         limit: int = Query(200, le=500)):
+                         limit: int = Query(200, le=1000)):
     """Watumiaji WOTE wanaotaka kuhamia mkoa huu (destination region).
     Hii ndiyo inaonyesha: 'Wote wanaohamia Arusha ni hawa' — bila kujali
     kama wamepata mtu wa kubadilishana nao au la."""
