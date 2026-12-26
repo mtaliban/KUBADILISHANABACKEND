@@ -181,7 +181,7 @@ async def test_announcement_single_user_and_guard(app, db, client):
 
     # target_user_id required for audience=user
     r = await client.post("/admin/announcements",
-                          json={"title": "Kosa", "message": "bila mtu", "audience": "user"},
+                          json={"title": "Kosa", "message": "bila mtu", "audience": "user", "channels": ["app"]},
                           headers=_auth(admin_tok))
     assert r.status_code == 400
 
