@@ -1376,11 +1376,16 @@ class AdminUpdateUser(BaseModel):
     cheo: str | None = None
     years_of_service: int | None = None
     new_password: str | None = Field(None, min_length=6)
+    has_match: str | None = None
 
 
 @router.patch("/users/{user_id}")
 async def admin_update_user(user_id: str, body: AdminUpdateUser, _=Depends(current_admin)):
     updates = body.model_dump(exclude_none=True)
+    unset: dict = {}
+    if "has_match" in updates and updates["has_match"] == "":
+        unset["has_match"] = ""
+        del updates["has_match"]
     if "new_password" in updates:
         plain_pw = updates.pop("new_password")
         updates["password_hash"] = hash_password(plain_pw)
@@ -1405,7 +1410,10 @@ async def admin_update_user(user_id: str, body: AdminUpdateUser, _=Depends(curre
         raise HTTPException(400, "No changes")
     updates["updated_at"] = datetime.now(timezone.utc)
     oid = _as_object_id(user_id)
-    r = await get_db().users.update_one({"_id": oid}, {"$set": updates})
+    mongo_op: dict = {"$set": updates}
+    if unset:
+        mongo_op["$unset"] = unset
+    r = await get_db().users.update_one({"_id": oid}, mongo_op)
     if not r.matched_count:
         raise HTTPException(404, "User not found")
     # Emit event so the subscriber recomputes matches when station/destinations/
