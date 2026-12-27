@@ -87,6 +87,11 @@ def match_score(a: dict, b: dict) -> float:
             if d.get("facility_id"): score = max(score, 1.0)
             elif d.get("district_id"): score = max(score, 0.85)
             else: score = max(score, 0.65)
+    # Bonus ya kiwango cha elimu — kama wote wana kiwango sawa score inaongezeka
+    edu_a = a.get("education_level") or ""
+    edu_b = b.get("education_level") or ""
+    if edu_a and edu_b and edu_a == edu_b:
+        score = min(1.0, score + 0.05)
     return score
 
 
