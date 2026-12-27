@@ -61,15 +61,16 @@ class ContactSmsSendRequest(ContactSmsPreviewRequest):
 @router.post("/call")
 async def log_call(body: CallLogRequest, user=Depends(current_user)):
     db = get_db(); from_id = str(user["_id"]); now = datetime.now(timezone.utc)
+    to_user = await db.users.find_one({"_id": _try_oid(body.to_user_id)}, {"full_name": 1, "phone_primary": 1})
+    to_name = to_user["full_name"] if to_user else "Mtumiaji"
     doc = {
         "from_user_id": from_id, "to_user_id": body.to_user_id,
+        "from_name": user.get("full_name", "Mtumiaji"),
+        "to_name": to_name,
         "initiated_at": now, "status": body.outcome,
         "contact_type": body.contact_type,  # call | sms | whatsapp
     }
     res = await db.call_logs.insert_one(doc)
-    # Fetch recipient name for real-time broadcast
-    to_user = await db.users.find_one({"_id": _try_oid(body.to_user_id)}, {"full_name": 1})
-    to_name = to_user["full_name"] if to_user else "Mtumiaji"
     payload = {
         "event": "contact.activity", "call_id": str(res.inserted_id),
         "from_user_id": from_id, "from_full_name": user["full_name"],
@@ -145,13 +146,20 @@ async def admin_contact_activity(_=Depends(current_admin), limit: int = Query(10
     async for c in cur:
         from_user = await db.users.find_one({"_id": _try_oid(c["from_user_id"])}, _FIELDS)
         to_user = await db.users.find_one({"_id": _try_oid(c["to_user_id"])}, _FIELDS)
+        from_info = _user_info(from_user, "from_")
+        to_info = _user_info(to_user, "to_")
+        # fallback to stored snapshot if user was deleted
+        if not from_user and c.get("from_name"):
+            from_info["from_full_name"] = c["from_name"]
+        if not to_user and c.get("to_name"):
+            to_info["to_full_name"] = c["to_name"]
         results.append({
             "call_id": str(c["_id"]),
             "contact_type": c.get("contact_type", "call"),
             "from_user_id": c["from_user_id"],
-            **_user_info(from_user, "from_"),
+            **from_info,
             "to_user_id": c["to_user_id"],
-            **_user_info(to_user, "to_"),
+            **to_info,
             "status": c.get("status", "initiated"),
             "initiated_at": c.get("initiated_at"),
         })
