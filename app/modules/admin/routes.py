@@ -199,17 +199,21 @@ async def list_users(_=Depends(current_admin),
             except Exception: pass
         if created: qd["created_at"] = created
     if q: qd["$or"] = [{"full_name": {"$regex": _escape_regex(q), "$options": "i"}}, {"phone_primary": {"$regex": _escape_regex(q)}}, {"phone_alt": {"$regex": _escape_regex(q)}}, {"email": {"$regex": _escape_regex(q), "$options": "i"}}, {"cadre_code": {"$regex": _escape_regex(q), "$options": "i"}}, {"cadre_display": {"$regex": _escape_regex(q), "$options": "i"}}]
-    total = await db.users.count_documents(qd)
-    cur = db.users.find(qd).sort("created_at", -1).skip(skip).limit(limit)
+    import asyncio as _aio
+    # Fields zinazohitajika tu — password_hash haikutumwa kwa usalama
+    _PROJ = {"password_hash": 0, "otp_hash": 0, "otp_expires_at": 0, "fcm_tokens": 0}
+    total_coro = db.users.count_documents(qd)
+    oldest_coro = db.users.find_one(qd, {"created_at": 1}, sort=[("created_at", 1)])
+    newest_coro = db.users.find_one(qd, {"created_at": 1}, sort=[("created_at", -1)])
+    total, oldest_doc, newest_doc = await _aio.gather(total_coro, oldest_coro, newest_coro)
+    cur = db.users.find(qd, _PROJ).sort("created_at", -1).skip(skip).limit(limit)
     users = []
     async for u in cur:
-        u["_id"] = str(u["_id"]); u["has_password"] = bool(u.get("password_hash")); users.append(u)
-    oldest_doc = await db.users.find_one(qd, {"created_at": 1}, sort=[("created_at", 1)])
-    newest_doc = await db.users.find_one(qd, {"created_at": 1}, sort=[("created_at", -1)])
+        u["_id"] = str(u["_id"]); u["has_password"] = True; users.append(u)
     oldest_created_at = oldest_doc["created_at"].isoformat() if oldest_doc and oldest_doc.get("created_at") else None
     newest_created_at = newest_doc["created_at"].isoformat() if newest_doc and newest_doc.get("created_at") else None
     result = {"total": total, "skip": skip, "limit": limit, "users": users, "oldest_created_at": oldest_created_at, "newest_created_at": newest_created_at}
-    await _cache_set(cache_key, result, 10)
+    await _cache_set(cache_key, result, 60)
     return result
 
 

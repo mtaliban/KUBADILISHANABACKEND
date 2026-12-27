@@ -436,6 +436,20 @@ async def run_startup_seed() -> None:
                 upsert=True,
             )
 
+        # 9. Ensure performance indexes kwa admin queries
+        try:
+            from pymongo import ASCENDING, DESCENDING
+            # has_match + created_at: admin/users filter ya hali ya mechi
+            await db.users.create_index([("has_match", ASCENDING), ("created_at", DESCENDING)], background=True)
+            # is_verified + created_at: admin/users filter ya malipo
+            await db.users.create_index([("is_verified", ASCENDING), ("created_at", DESCENDING)], background=True)
+            # category + has_match + created_at: filter ya pamoja
+            await db.users.create_index([("category", ASCENDING), ("has_match", ASCENDING), ("created_at", DESCENDING)], background=True)
+            # status + has_match: query ya kawaida
+            await db.users.create_index([("status", ASCENDING), ("has_match", ASCENDING)], background=True)
+        except Exception as idx_err:
+            logger.warning(f"startup_seed: index creation imefeli (non-fatal) — {idx_err}")
+
         counts = {
             "cadres":                await db.cadres.count_documents({}),
             "salary_grades":         await db.salary_grades.count_documents({}),
