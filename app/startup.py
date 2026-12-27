@@ -34,7 +34,11 @@ SEED_CADRES = [
     {"code":"TEACHER_SECONDARY", "category":"education","display_name":"Mwalimu wa Elimu ya Sekondari",            "requires_subjects":True, "level":"Secondary", "sector":"tamisemi","salary_scheme":"TGTS"},
     {"code":"TEACHER_SPECIAL",   "category":"education","display_name":"Mwalimu wa Elimu ya Pekee (Special Needs)","requires_subjects":False,"level":"Primary",   "sector":"tamisemi","salary_scheme":"TGTS"},
     {"code":"LAB_TECH_SCHOOL",   "category":"education","display_name":"Lab Technician",                          "requires_subjects":False,"level":"LabTech",   "sector":"tamisemi","salary_scheme":"TGS"},
-    # TCU — PUTS 1-6, cheo 1:1 na ngazi
+    # TCU / NACTVET / VETA — kada moja kwa kila aina ya chuo (ngazi iko kwenye salary_grade)
+    {"code":"TCU",    "category":"tcu",    "display_name":"Mwalimu wa Elimu ya Juu (TCU)",    "requires_subjects":False,"sector":"tcu"},
+    {"code":"NACTVET","category":"nactvet","display_name":"Mwalimu wa Elimu ya Juu (NACTVET)","requires_subjects":False,"sector":"nactvet"},
+    {"code":"VETA",   "category":"veta",   "display_name":"Mwalimu wa Elimu ya Juu (VETA)",   "requires_subjects":False,"sector":"veta"},
+    # TCU — PUTS 1-6 (zamani — zinahifadhiwa kwa watumiaji waliokuwepo)
     {"code":"PUTS_1","category":"tcu","display_name":"Tutorial Assistant",  "requires_subjects":False,"sector":"tcu","salary_scheme":"PUTS","salary_grade":"PUTS 1"},
     {"code":"PUTS_2","category":"tcu","display_name":"Assistant Lecturer",  "requires_subjects":False,"sector":"tcu","salary_scheme":"PUTS","salary_grade":"PUTS 2"},
     {"code":"PUTS_3","category":"tcu","display_name":"Lecturer",            "requires_subjects":False,"sector":"tcu","salary_scheme":"PUTS","salary_grade":"PUTS 3"},
