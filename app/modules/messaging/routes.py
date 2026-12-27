@@ -145,10 +145,14 @@ async def admin_contact_activity(_=Depends(current_admin), limit: int = Query(10
 
     async for c in cur:
         from_user = await db.users.find_one({"_id": _try_oid(c["from_user_id"])}, _FIELDS)
+        if not from_user:
+            from_user = await db.trash.find_one({"_id": _try_oid(c["from_user_id"])}, _FIELDS)
         to_user = await db.users.find_one({"_id": _try_oid(c["to_user_id"])}, _FIELDS)
+        if not to_user:
+            to_user = await db.trash.find_one({"_id": _try_oid(c["to_user_id"])}, _FIELDS)
         from_info = _user_info(from_user, "from_")
         to_info = _user_info(to_user, "to_")
-        # fallback to stored snapshot if user was deleted
+        # fallback to stored snapshot name if user purged completely
         if not from_user and c.get("from_name"):
             from_info["from_full_name"] = c["from_name"]
         if not to_user and c.get("to_name"):
