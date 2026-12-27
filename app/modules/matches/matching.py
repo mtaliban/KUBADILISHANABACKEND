@@ -1,16 +1,51 @@
-"""Reverse-matching: A ↔ B iff same category+cadre, subjects overlap (if any),
-and both stations satisfy at least one of the other's desired destinations."""
+"""Reverse-matching: A ↔ B iff compatible group, subjects overlap (if any),
+and both stations satisfy at least one of the other's desired destinations.
+
+Sheria za ufanani wa kada:
+  - Elimu: cadre_code lazima ilingane KABISA (PRIMARY↔PRIMARY, SECONDARY↔SECONDARY,
+    LAB_TECH_SCHOOL↔LAB_TECH_SCHOOL) — walimu hawabadilishani ngazi tofauti.
+  - Afya: employment_sector lazima ilingane (tamisemi↔tamisemi,
+    wizara_afya↔wizara_afya) — kada yoyote ya afya katika sekta moja inaweza
+    kubadilishana na yoyote nyingine ya sekta hiyo.
+  - TCU / NACTVET / VETA: idara (category) tu inatosha — kada zote za
+    TCU zinaonana, NACTVET zinaonana, n.k.
+  - Watumishi wa Umma / Utawala: idara yoyote kati ya hizi mbili inaonana.
+  - Kilimo: idara tu — kada zote za kilimo zinaonana."""
 from datetime import datetime, timezone
 from typing import Iterable
 
 # Legacy "utawala" na "watumishi_wa_umma" ni idara moja — treat kama sawa
 _UMMA = {"watumishi_wa_umma", "utawala"}
 
+# Elimu — kada zinazohitaji ufanani wa hali ya juu
+_EDUC_STRICT = {"education"}
+
 
 def _same_category(cat_a: str, cat_b: str) -> bool:
     if cat_a == cat_b:
         return True
     return cat_a in _UMMA and cat_b in _UMMA
+
+
+def _compatible_cadres(a: dict, b: dict) -> bool:
+    """Je A na B wanaweza kubadilishana kulingana na kada na sekta?"""
+    cat = a.get("category", "")
+
+    # Elimu: PRIMARY↔PRIMARY tu, SECONDARY↔SECONDARY tu, LAB↔LAB tu
+    if cat in _EDUC_STRICT:
+        return a.get("cadre_code") == b.get("cadre_code")
+
+    # Afya: sekta lazima ilingane — CO wa tamisemi hamuoni CO wa wizara_afya
+    if cat == "health":
+        sec_a = a.get("employment_sector") or ""
+        sec_b = b.get("employment_sector") or ""
+        # Kama sekta haijawekwa bado (data ya zamani) — ruhusu
+        if not sec_a or not sec_b:
+            return True
+        return sec_a == sec_b
+
+    # TCU, NACTVET, VETA, Kilimo, Watumishi wa Umma — idara tu inatosha
+    return True
 
 
 def _station_satisfies_destination(st: dict, d: dict) -> bool:
@@ -24,13 +59,7 @@ def _station_satisfies_destination(st: dict, d: dict) -> bool:
 
 
 def _station_in_region(st: dict, d: dict) -> bool:
-    """INCLUSION check: Mkoa tu unaamua kuonekana.
-
-    Hii ndiyo fix ya tatizo halisi: watumiaji wanaochagua WILAYA (siyo mkoa tu)
-    kwenye destinations walikuwa HAWAONEKANI kwa wanaotoka wilaya nyingine ya
-    mkoa ule ule — k.m. mtu wa Dodoma anataka kuja "Kigamboni" (Dar) lakini
-    mwenyeji wa Dar (Ilala) hakumuona, ingawa anataka kuja MKOA WAKE. Wilaya/
-    kituo vinaathiri SCORE tu (0.85/1.0), siyo kuonekana kabisa."""
+    """INCLUSION check: Mkoa tu unaamua kuonekana."""
     return st.get("region_id") is not None and st.get("region_id") == d.get("region_id")
 
 
@@ -41,7 +70,7 @@ def _any_in_region(st: dict, dests: Iterable[dict]) -> bool:
 def match_score(a: dict, b: dict) -> float:
     if not _same_category(a.get("category", ""), b.get("category", "")):
         return 0.0
-    if a["cadre_code"] != b["cadre_code"]:
+    if not _compatible_cadres(a, b):
         return 0.0
     if a.get("subjects") or b.get("subjects"):
         aa = set(a.get("subjects") or [])
@@ -50,15 +79,10 @@ def match_score(a: dict, b: dict) -> float:
             return 0.0
     a_st = a["current_station"]; b_st = b["current_station"]
     a_d = a.get("desired_destinations", []); b_d = b.get("desired_destinations", [])
-    # Inclusion kwa MKOA (kubadilishana: nataka kwenda mkoa wako, unataka kuja
-    # mkoa wangu) — wilaya/kituo visivyolingana HAVIFICHI mtu, vinapunguza score tu.
     if not (_any_in_region(b_st, a_d) and _any_in_region(a_st, b_d)):
         return 0.0
     score = 0.5
     for d in a_d:
-        # Consider EVERY matching destination and keep the best (most specific)
-        # score — no early break, so a facility-level match beats a region-level one
-        # even when the region destination is listed first.
         if _station_satisfies_destination(b_st, d):
             if d.get("facility_id"): score = max(score, 1.0)
             elif d.get("district_id"): score = max(score, 0.85)
@@ -66,11 +90,33 @@ def match_score(a: dict, b: dict) -> float:
     return score
 
 
-async def find_matches_for_user(db, user: dict) -> list[dict]:
+def _build_candidate_query(user: dict) -> dict:
+    """Jenga MongoDB query inayofaa kulingana na idara na sekta ya mtumiaji."""
     cat = user.get("category", "")
+    uid = user["_id"]
+
+    # Msingi: idara moja, hali ya kazi, siyo yeye mwenyewe
     cat_q = {"$in": list(_UMMA)} if cat in _UMMA else cat
-    q = {"_id": {"$ne": user["_id"]}, "category": cat_q,
-         "cadre_code": user.get("cadre_code"), "status": "active"}
+    base = {"_id": {"$ne": uid}, "category": cat_q, "status": "active"}
+
+    # Elimu: query ya hali ya juu — cadre_code tu
+    if cat in _EDUC_STRICT:
+        base["cadre_code"] = user.get("cadre_code")
+        return base
+
+    # Afya: chuja kwa sekta kama sekta imewekwa
+    if cat == "health":
+        sec = user.get("employment_sector")
+        if sec:
+            base["employment_sector"] = sec
+        return base
+
+    # Nyingine (TCU, NACTVET, VETA, Kilimo, Utawala): idara tu inatosha
+    return base
+
+
+async def find_matches_for_user(db, user: dict) -> list[dict]:
+    q = _build_candidate_query(user)
     out = []
     async for c in db.users.find(q):
         s = match_score(user, c)
@@ -86,8 +132,7 @@ async def find_matches_for_user(db, user: dict) -> list[dict]:
                 },
             })
     out.sort(key=lambda m: m["score"], reverse=True)
-    # AUTO-STORE: hifadhi match za kweli kwenye matches collection
-    # ili zionekane kwenye /matches/me/cached na zihifadhiwe kwa muda mrefu
+    # AUTO-STORE: hifadhi match kwenye matches collection
     uid = str(user["_id"])
     for m in out:
         a_id, b_id = m["user_a_id"], m["user_b_id"]
@@ -104,6 +149,5 @@ async def find_matches_for_user(db, user: dict) -> list[dict]:
                 "matched_at": datetime.now(timezone.utc),
             })
         elif existing.get("score", 0) < m["score"]:
-            # Score bora — sasisha
             await db.matches.update_one({"_id": existing["_id"]}, {"$set": {"score": m["score"]}})
     return out
