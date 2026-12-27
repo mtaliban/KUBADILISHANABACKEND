@@ -151,6 +151,27 @@ async def stats(_=Depends(current_admin)):
     return result
 
 
+@router.get("/users/incomplete-profiles")
+async def incomplete_profiles(_=Depends(current_admin)):
+    """Watumiaji wasio na salary_grade NA wasio na education_level —
+    hawa mara nyingi ni watumiaji waliokuwa kwenye trash waliorestore."""
+    db = get_db()
+    missing_q = {
+        "is_admin": {"$ne": True},
+        "$or": [{"salary_grade": {"$in": [None, ""]}}, {"salary_grade": {"$exists": False}}],
+        "$and": [{"$or": [
+            {"education_level": {"$in": [None, ""]}},
+            {"education_level": {"$exists": False}},
+        ]}],
+    }
+    total = await db.users.count_documents(missing_q)
+    users = []
+    async for u in db.users.find(missing_q, {"password_hash": 0, "otp_hash": 0, "fcm_tokens": 0}).sort("created_at", 1).limit(500):
+        u["_id"] = str(u["_id"])
+        users.append(u)
+    return {"total": total, "users": users}
+
+
 @router.get("/users")
 async def list_users(_=Depends(current_admin),
                      category: Optional[str] = None,
