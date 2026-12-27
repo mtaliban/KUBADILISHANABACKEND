@@ -204,8 +204,16 @@ async def list_users(_=Depends(current_admin),
     if subject: qd["subjects"] = subject
     if status: qd["status"] = status
     if is_admin is not None: qd["is_admin"] = is_admin
-    if has_match_filter: qd["has_match"] = has_match_filter
-    if is_verified_filter is not None: qd["is_verified"] = is_verified_filter
+    if has_match_filter:
+        if has_match_filter == "amepata":
+            qd["has_match"] = "amepata"
+        else:
+            qd["has_match"] = {"$ne": "amepata"}
+    if is_verified_filter is not None:
+        if is_verified_filter:
+            qd["is_verified"] = True
+        else:
+            qd["is_verified"] = {"$ne": True}
     if registered_from or registered_to:
         created: dict = {}
         if registered_from:
@@ -1772,9 +1780,15 @@ async def admin_bulk_filter_users(body: BulkFilterRequest, admin=Depends(current
     if body.district_id:
         qd["current_station.district_id"] = body.district_id
     if body.has_match_filter:
-        qd["has_match"] = body.has_match_filter
+        if body.has_match_filter == "amepata":
+            qd["has_match"] = "amepata"
+        else:
+            qd["has_match"] = {"$ne": "amepata"}
     if body.is_verified_filter is not None:
-        qd["is_verified"] = body.is_verified_filter
+        if body.is_verified_filter:
+            qd["is_verified"] = True
+        else:
+            qd["is_verified"] = {"$ne": True}
     if body.registered_from or body.registered_to:
         created: dict = {}
         if body.registered_from:

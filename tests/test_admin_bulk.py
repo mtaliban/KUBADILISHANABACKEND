@@ -215,3 +215,31 @@ async def test_bulk_invalid_ids(app, db, client):
     r = await client.post("/admin/users/bulk", json={"user_ids": ["not-an-id"], "action": "delete"},
                           headers=_auth(token))
     assert r.status_code == 400
+
+
+async def test_delete_then_restore_increases_count(app, db, client):
+    """Futa mtu → aende Trash. Restore → arudi Users. Count inaongezeka."""
+    admin = await _seed_admin(db)
+    u = _user("+255711000099")
+    await db.users.insert_one(u)
+    uid = str(u["_id"])
+    token = create_access_token(str(admin["_id"]))
+    h = _auth(token)
+
+    users_before = await db.users.count_documents({})
+
+    # FUTA → trash
+    r = await client.post("/admin/users/bulk", json={"user_ids": [uid], "action": "delete"}, headers=h)
+    assert r.status_code == 200
+    assert await db.users.count_documents({}) == users_before - 1
+    assert await db.trash.count_documents({}) == 1
+
+    # RESTORE → users
+    r2 = await client.post(f"/admin/users/trash/{uid}/restore", headers=h)
+    assert r2.status_code == 200, r2.text
+
+    users_after = await db.users.count_documents({})
+    trash_after = await db.trash.count_documents({})
+
+    assert trash_after == 0, "Mtu alibaki Trash baada ya restore!"
+    assert users_after == users_before, f"Count haikurejea! Ilikuwa {users_before}, sasa {users_after}"
