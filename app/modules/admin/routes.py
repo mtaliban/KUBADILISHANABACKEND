@@ -204,7 +204,11 @@ async def list_users(_=Depends(current_admin),
     users = []
     async for u in cur:
         u["_id"] = str(u["_id"]); u["has_password"] = bool(u.get("password_hash")); users.append(u)
-    result = {"total": total, "skip": skip, "limit": limit, "users": users}
+    oldest_doc = await db.users.find_one(qd, {"created_at": 1}, sort=[("created_at", 1)])
+    newest_doc = await db.users.find_one(qd, {"created_at": 1}, sort=[("created_at", -1)])
+    oldest_created_at = oldest_doc["created_at"].isoformat() if oldest_doc and oldest_doc.get("created_at") else None
+    newest_created_at = newest_doc["created_at"].isoformat() if newest_doc and newest_doc.get("created_at") else None
+    result = {"total": total, "skip": skip, "limit": limit, "users": users, "oldest_created_at": oldest_created_at, "newest_created_at": newest_created_at}
     await _cache_set(cache_key, result, 10)
     return result
 
@@ -1674,7 +1678,7 @@ async def admin_bulk_users(body: BulkUsersRequest, admin=Depends(current_admin))
                 "occurred_at": now.isoformat(),
             })
         elif body.action == "mark_amepata":
-            await db.users.update_one({"_id": u["_id"]}, {"$set": {"has_match": "amepata", "updated_at": now}})
+            await db.users.update_one({"_id": u["_id"]}, {"$set": {"has_match": "amepata", "matched_at": now, "updated_at": now}})
             publish(TOPIC_USER_UPDATED_BY_ADMIN, {
                 "event": "user.updated_by_admin", "user_id": uid,
                 "changed_fields": ["has_match"], "has_match": "amepata",
@@ -1682,7 +1686,10 @@ async def admin_bulk_users(body: BulkUsersRequest, admin=Depends(current_admin))
             })
         else:
             status = "active" if body.action == "enable" else "disabled"
-            await db.users.update_one({"_id": u["_id"]}, {"$set": {"status": status, "updated_at": now}})
+            update_fields: dict = {"status": status, "updated_at": now}
+            if status == "disabled":
+                update_fields["disabled_at"] = now
+            await db.users.update_one({"_id": u["_id"]}, {"$set": update_fields})
             publish(TOPIC_USER_UPDATED_BY_ADMIN, {
                 "event": "user.updated_by_admin", "user_id": uid,
                 "changed_fields": ["status"], "status": status,
@@ -1699,6 +1706,126 @@ async def admin_bulk_users(body: BulkUsersRequest, admin=Depends(current_admin))
     await _bust_admin_caches()
     return {"ok": True, "action": body.action, "processed": processed,
             "skipped_admin": skipped, "total_requested": len(ids)}
+
+
+class BulkFilterRequest(BaseModel):
+    """Bulk action kwenye watumiaji wote wanaofaa filters zilizotolewa (bila kuchagua mmoja mmoja)."""
+    action: Literal["delete", "disable", "enable", "mark_amepata"]
+    registered_from: Optional[str] = None
+    registered_to: Optional[str] = None
+    category: Optional[str] = None
+    cadre_codes_filter: Optional[str] = None
+    employment_sector_filter: Optional[str] = None
+    has_match_filter: Optional[str] = None
+    is_verified_filter: Optional[bool] = None
+    region_id: Optional[int] = None
+    district_id: Optional[int] = None
+    q: Optional[str] = None
+
+
+@router.post("/users/bulk-filter")
+async def admin_bulk_filter_users(body: BulkFilterRequest, admin=Depends(current_admin)):
+    """Fanya kitendo (delete/disable/enable/mark_amepata) kwa watumiaji WOTE wanaofaa
+    filters zilizotolewa — operesheni ya wingi bila kuchagua mmoja mmoja.
+    ADMINS HAWAGUSIWI — usalama."""
+    from datetime import date as _date
+    db = get_db()
+    now = datetime.now(timezone.utc)
+
+    # Jenga query kutoka kwa filter params (mantiki kama list_users)
+    qd: dict = {"is_admin": {"$ne": True}}
+    if body.category:
+        qd["category"] = body.category
+    if body.cadre_codes_filter:
+        codes = [c.upper().strip() for c in body.cadre_codes_filter.split(',') if c.strip()]
+        if codes:
+            qd["cadre_code"] = {"$in": codes}
+    if body.employment_sector_filter:
+        qd["employment_sector"] = body.employment_sector_filter
+    if body.region_id:
+        qd["current_station.region_id"] = body.region_id
+    if body.district_id:
+        qd["current_station.district_id"] = body.district_id
+    if body.has_match_filter:
+        qd["has_match"] = body.has_match_filter
+    if body.is_verified_filter is not None:
+        qd["is_verified"] = body.is_verified_filter
+    if body.registered_from or body.registered_to:
+        created: dict = {}
+        if body.registered_from:
+            try:
+                d = _date.fromisoformat(body.registered_from)
+                created["$gte"] = datetime(d.year, d.month, d.day, tzinfo=timezone.utc)
+            except Exception:
+                pass
+        if body.registered_to:
+            try:
+                d = _date.fromisoformat(body.registered_to)
+                created["$lte"] = datetime(d.year, d.month, d.day, 23, 59, 59, tzinfo=timezone.utc)
+            except Exception:
+                pass
+        if created:
+            qd["created_at"] = created
+    if body.q:
+        qd["$or"] = [
+            {"full_name": {"$regex": _escape_regex(body.q), "$options": "i"}},
+            {"phone_primary": {"$regex": _escape_regex(body.q)}},
+            {"phone_alt": {"$regex": _escape_regex(body.q)}},
+            {"email": {"$regex": _escape_regex(body.q), "$options": "i"}},
+            {"cadre_code": {"$regex": _escape_regex(body.q), "$options": "i"}},
+            {"cadre_display": {"$regex": _escape_regex(body.q), "$options": "i"}},
+        ]
+
+    # Chagua watumiaji wote wanaofaa — bila limit
+    targets = [u async for u in db.users.find(qd)]
+    skipped = 0
+    processed = 0
+
+    for u in targets:
+        uid = str(u["_id"])
+        # Ruka mtu anayefanya operesheni
+        if u["_id"] == admin["_id"]:
+            skipped += 1
+            continue
+        if body.action == "delete":
+            await _move_to_trash(db, u["_id"], admin)
+            publish(TOPIC_USER_DELETED, {
+                "event": "user.deleted", "user_id": uid,
+                "occurred_at": now.isoformat(),
+            })
+            await _push_ws(uid, {
+                "event": "account.deleted", "user_id": uid,
+                "message": "Akaunti yako imefutwa na admin.",
+                "occurred_at": now.isoformat(),
+            })
+        elif body.action == "mark_amepata":
+            await db.users.update_one({"_id": u["_id"]}, {"$set": {"has_match": "amepata", "matched_at": now, "updated_at": now}})
+            publish(TOPIC_USER_UPDATED_BY_ADMIN, {
+                "event": "user.updated_by_admin", "user_id": uid,
+                "changed_fields": ["has_match"], "has_match": "amepata",
+                "occurred_at": now.isoformat(),
+            })
+        else:
+            status = "active" if body.action == "enable" else "disabled"
+            update_fields: dict = {"status": status, "updated_at": now}
+            if status == "disabled":
+                update_fields["disabled_at"] = now
+            await db.users.update_one({"_id": u["_id"]}, {"$set": update_fields})
+            publish(TOPIC_USER_UPDATED_BY_ADMIN, {
+                "event": "user.updated_by_admin", "user_id": uid,
+                "changed_fields": ["status"], "status": status,
+                "occurred_at": now.isoformat(),
+            })
+            if status == "disabled":
+                await _push_ws(uid, {
+                    "event": "account.disabled", "user_id": uid,
+                    "message": "Akaunti yako imesitishwa na admin.",
+                    "occurred_at": now.isoformat(),
+                })
+        processed += 1
+
+    await _bust_admin_caches()
+    return {"ok": True, "action": body.action, "processed": processed, "skipped_admin": skipped}
 
 
 @router.post("/users/migrate-default-names")
