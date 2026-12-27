@@ -3788,15 +3788,53 @@ async def admin_wamepata(
     _=Depends(current_admin),
     limit: int = Query(500, le=2000),
     category: Optional[str] = None,
+    cadre_codes_filter: Optional[str] = None,
+    employment_sector_filter: Optional[str] = None,
+    is_verified_filter: Optional[bool] = None,
+    registered_from: Optional[str] = None,
+    registered_to: Optional[str] = None,
+    region_id: Optional[int] = None,
+    q: Optional[str] = None,
+    page: int = Query(1, ge=1),
 ):
     """Watumiaji wote walioweka has_match='amepata' — waliojaza wamepata mtu."""
+    from datetime import date as _date
     db = get_db()
-    q: dict = {"has_match": "amepata", "status": "active", "is_admin": {"$ne": True}}
+    skip = (page - 1) * limit
+    qd: dict = {"has_match": "amepata", "status": "active", "is_admin": {"$ne": True}}
     if category:
-        q["category"] = category
-    total = await db.users.count_documents(q)
+        qd["category"] = category
+    if cadre_codes_filter:
+        codes = [c.upper().strip() for c in cadre_codes_filter.split(',') if c.strip()]
+        if codes: qd["cadre_code"] = {"$in": codes}
+    if employment_sector_filter:
+        qd["employment_sector"] = employment_sector_filter
+    if is_verified_filter is not None:
+        qd["is_verified"] = is_verified_filter
+    if region_id:
+        qd["current_station.region_id"] = region_id
+    if q:
+        qd["$or"] = [{"full_name": {"$regex": _escape_regex(q), "$options": "i"}},
+                     {"phone_primary": {"$regex": _escape_regex(q)}}]
+    if registered_from or registered_to:
+        created: dict = {}
+        if registered_from:
+            try:
+                d = _date.fromisoformat(registered_from)
+                created["$gte"] = datetime(d.year, d.month, d.day, tzinfo=timezone.utc)
+            except Exception: pass
+        if registered_to:
+            try:
+                d = _date.fromisoformat(registered_to)
+                created["$lte"] = datetime(d.year, d.month, d.day, 23, 59, 59, tzinfo=timezone.utc)
+            except Exception: pass
+        if created: qd["created_at"] = created
+    total = await db.users.count_documents(qd)
+    # Mtumiaji wa zamani zaidi ndani ya kichujio — kwa kuonyesha admin umri halisi
+    oldest_doc = await db.users.find_one(qd, {"created_at": 1}, sort=[("created_at", 1)])
+    oldest_created_at = oldest_doc["created_at"].isoformat() if oldest_doc and oldest_doc.get("created_at") else None
     users = []
-    async for u in db.users.find(q, {"password_hash": 0}).sort("created_at", -1).limit(limit):
+    async for u in db.users.find(qd, {"password_hash": 0}).sort("created_at", -1).skip(skip).limit(limit):
         st = u.get("current_station") or {}
         dests = u.get("desired_destinations") or []
         users.append({
@@ -3817,7 +3855,8 @@ async def admin_wamepata(
             "years_of_service": u.get("years_of_service"),
             "created_at": u.get("created_at"),
         })
-    return {"total": total, "users": users}
+    pages = max(1, -(-total // limit))
+    return {"total": total, "pages": pages, "users": users, "oldest_created_at": oldest_created_at}
 
 
 @router.post("/users/wamepata/reset")
