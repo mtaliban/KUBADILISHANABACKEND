@@ -237,7 +237,15 @@ async def _contacts_phones(db, body: ContactSmsPreviewRequest) -> tuple[list[str
         if codes:
             user_filter["cadre_code"] = {"$in": codes}
     if body.has_match_filter:
-        user_filter["has_match"] = body.has_match_filter
+        if body.has_match_filter == "amepata":
+            user_filter["has_match"] = "amepata"
+        else:
+            user_filter["$or"] = [
+                {"has_match": "hajapata"},
+                {"has_match": "hajajibu"},
+                {"has_match": {"$exists": False}},
+                {"has_match": None},
+            ]
     if body.is_verified_filter is not None:
         user_filter["is_verified"] = body.is_verified_filter
     phones: list[str] = []
