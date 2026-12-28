@@ -207,8 +207,14 @@ async def list_users(_=Depends(current_admin),
     if has_match_filter:
         if has_match_filter == "amepata":
             qd["has_match"] = "amepata"
-        else:
-            qd["has_match"] = {"$ne": "amepata"}
+        elif has_match_filter == "hajapata":
+            # null, haijawekwa, hajajibu — zote ni "bado hajapata" kwa admin
+            qd["$or"] = [
+                {"has_match": "hajapata"},
+                {"has_match": "hajajibu"},
+                {"has_match": {"$exists": False}},
+                {"has_match": None},
+            ]
     if is_verified_filter is not None:
         if is_verified_filter:
             qd["is_verified"] = True
@@ -753,33 +759,9 @@ async def admin_import_template(category: str = Query(...), _=Depends(current_ad
 
 @router.get("/users/{user_id}/password")
 async def admin_view_password(user_id: str, _=Depends(current_admin)):
-    """Admin aone password ya mtumiaji (plain text iliyohifadhiwa).
-    Inarejesha password_plain ikiwapo, vinginevyo "Haijawekwa".
-    Baada ya kuona, password_plain haifutwi — admin anaweza kuona tena."""
-    db = get_db()
-    user = await db.users.find_one({"_id": ObjectId(user_id)}, {"password_plain": 1, "full_name": 1, "password_hash": 1})
-    if not user:
-        raise HTTPException(404, "User haipo")
-    plain = user.get("password_plain")
-    has_hash = bool(user.get("password_hash"))
-    if plain:
-        status = "available"
-    elif has_hash:
-        status = "hash_only"  # password_hash ipo lakini plain haijawekwa
-    else:
-        status = "none"
-    return {
-        "user_id": user_id,
-        "full_name": user.get("full_name"),
-        "password_plain": plain or None,
-        "status": status,
-        "message": (
-            "Password inapatikana" if status == "available"
-            else "Mtumiaji huyu alijisajili kabla ya kipengele hiki. Reset password kuiona."
-            if status == "hash_only"
-            else "Hakuna password imefungwa"
-        ),
-    }
+    """Endpoint hii imefungwa kwa usalama — passwords hazionekani kwa admin.
+    Admin aweze reset password tu (kupitia PATCH /users/{user_id})."""
+    raise HTTPException(403, "Kuona password kumezuiwa kwa usalama. Tumia 'Weka Password Mpya' kwenye Hariri.")
 
 
 @router.get("/users/{user_id}/matches")
@@ -1671,10 +1653,10 @@ async def admin_delete_user(user_id: str, admin=Depends(current_admin)):
 
 
 class BulkUsersRequest(BaseModel):
-    """Bulk actions kwenye Watumiaji: delete / disable / enable / mark_amepata kwa watu wengi
+    """Bulk actions kwenye Watumiaji: delete / disable / enable / mark_amepata / mark_hajapata kwa watu wengi
     kwa pamoja (select-all + kituo cha kuchagua wengi)."""
     user_ids: list[str] = Field(..., min_length=1, max_length=500)
-    action: Literal["delete", "disable", "enable", "mark_amepata"]
+    action: Literal["delete", "disable", "enable", "mark_amepata", "mark_hajapata"]
 
 
 @router.post("/users/bulk")
@@ -1717,6 +1699,13 @@ async def admin_bulk_users(body: BulkUsersRequest, admin=Depends(current_admin))
                 "changed_fields": ["has_match"], "has_match": "amepata",
                 "occurred_at": now.isoformat(),
             })
+        elif body.action == "mark_hajapata":
+            await db.users.update_one({"_id": u["_id"]}, {"$set": {"has_match": "hajapata", "updated_at": now}})
+            publish(TOPIC_USER_UPDATED_BY_ADMIN, {
+                "event": "user.updated_by_admin", "user_id": uid,
+                "changed_fields": ["has_match"], "has_match": "hajapata",
+                "occurred_at": now.isoformat(),
+            })
         else:
             status = "active" if body.action == "enable" else "disabled"
             update_fields: dict = {"status": status, "updated_at": now}
@@ -1743,7 +1732,7 @@ async def admin_bulk_users(body: BulkUsersRequest, admin=Depends(current_admin))
 
 class BulkFilterRequest(BaseModel):
     """Bulk action kwenye watumiaji wote wanaofaa filters zilizotolewa (bila kuchagua mmoja mmoja)."""
-    action: Literal["delete", "disable", "enable", "mark_amepata"]
+    action: Literal["delete", "disable", "enable", "mark_amepata", "mark_hajapata"]
     registered_from: Optional[str] = None
     registered_to: Optional[str] = None
     category: Optional[str] = None
@@ -1782,8 +1771,13 @@ async def admin_bulk_filter_users(body: BulkFilterRequest, admin=Depends(current
     if body.has_match_filter:
         if body.has_match_filter == "amepata":
             qd["has_match"] = "amepata"
-        else:
-            qd["has_match"] = {"$ne": "amepata"}
+        elif body.has_match_filter == "hajapata":
+            qd["$or"] = [
+                {"has_match": "hajapata"},
+                {"has_match": "hajajibu"},
+                {"has_match": {"$exists": False}},
+                {"has_match": None},
+            ]
     if body.is_verified_filter is not None:
         if body.is_verified_filter:
             qd["is_verified"] = True
@@ -1842,6 +1836,13 @@ async def admin_bulk_filter_users(body: BulkFilterRequest, admin=Depends(current
             publish(TOPIC_USER_UPDATED_BY_ADMIN, {
                 "event": "user.updated_by_admin", "user_id": uid,
                 "changed_fields": ["has_match"], "has_match": "amepata",
+                "occurred_at": now.isoformat(),
+            })
+        elif body.action == "mark_hajapata":
+            await db.users.update_one({"_id": u["_id"]}, {"$set": {"has_match": "hajapata", "updated_at": now}})
+            publish(TOPIC_USER_UPDATED_BY_ADMIN, {
+                "event": "user.updated_by_admin", "user_id": uid,
+                "changed_fields": ["has_match"], "has_match": "hajapata",
                 "occurred_at": now.isoformat(),
             })
         else:
