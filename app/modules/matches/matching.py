@@ -81,13 +81,31 @@ def match_score(a: dict, b: dict) -> float:
     a_d = a.get("desired_destinations", []); b_d = b.get("desired_destinations", [])
     if not (_any_in_region(b_st, a_d) and _any_in_region(a_st, b_d)):
         return 0.0
+    cat = a.get("category", "")
+
+    # Afya: mkoa (0.5) → facility/wilaya inafanana (0.8) + elimu (+0.1) + miaka 3+ (+0.1)
+    if cat == "health":
+        score = 0.5
+        for d in a_d:
+            if _station_satisfies_destination(b_st, d):
+                score = max(score, 0.8)
+        edu_a = a.get("education_level") or ""
+        edu_b = b.get("education_level") or ""
+        if edu_a and edu_b and edu_a == edu_b:
+            score = min(1.0, score + 0.1)
+        years_a = int(a.get("years_of_service") or 0)
+        years_b = int(b.get("years_of_service") or 0)
+        if years_a >= 3 and years_b >= 3:
+            score = min(1.0, score + 0.1)
+        return score
+
+    # Non-health: scoring ya awali (facility > wilaya > mkoa)
     score = 0.5
     for d in a_d:
         if _station_satisfies_destination(b_st, d):
             if d.get("facility_id"): score = max(score, 1.0)
             elif d.get("district_id"): score = max(score, 0.85)
             else: score = max(score, 0.65)
-    # Bonus ya kiwango cha elimu — kama wote wana kiwango sawa score inaongezeka
     edu_a = a.get("education_level") or ""
     edu_b = b.get("education_level") or ""
     if edu_a and edu_b and edu_a == edu_b:
