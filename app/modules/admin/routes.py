@@ -1103,6 +1103,8 @@ async def real_matches(_=Depends(current_admin),
         "subjects": 1, "current_station": 1, "desired_destinations": 1,
         "is_online": 1, "last_seen_at": 1, "is_verified": 1,
         "contact_enabled": 1, "status": 1,
+        "salary_grade": 1, "education_level": 1, "has_match": 1,
+        "years_of_service": 1, "employment_sector": 1,
     }):
         users.append(u)
     # Group by (category, cadre_code) — match ndani ya kada moja
@@ -1151,6 +1153,15 @@ async def real_matches(_=Depends(current_admin),
                     continue
                 seen_pairs.add(pair_key)
                 def _user_info(u_doc, station):
+                    dests_full = [
+                        {
+                            "region_name": d.get("region_name"),
+                            "district_name": d.get("district_name"),
+                            "facility_name": d.get("facility_name"),
+                        }
+                        for d in (u_doc.get("desired_destinations") or [])
+                        if d.get("region_name")
+                    ]
                     return {
                         "user_id": str(u_doc["_id"]),
                         "full_name": u_doc.get("full_name"),
@@ -1163,9 +1174,15 @@ async def real_matches(_=Depends(current_admin),
                         "current_region": station.get("region_name"),
                         "current_district": station.get("district_name"),
                         "current_facility": station.get("facility_name"),
-                        "destinations": [d.get("region_name") for d in (u_doc.get("desired_destinations") or []) if d.get("region_name")],
+                        "destinations": [d["region_name"] for d in dests_full],
+                        "destinations_full": dests_full,
                         "online": bool(u_doc.get("is_online")),
                         "is_verified": bool(u_doc.get("is_verified")),
+                        "salary_grade": u_doc.get("salary_grade"),
+                        "education_level": u_doc.get("education_level"),
+                        "has_match": u_doc.get("has_match", "hajapata"),
+                        "years_of_service": u_doc.get("years_of_service"),
+                        "employment_sector": u_doc.get("employment_sector"),
                     }
                 # Subjects overlap info
                 sa = set(a.get("subjects") or [])
