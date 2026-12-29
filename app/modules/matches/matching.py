@@ -108,7 +108,18 @@ def match_score(a: dict, b: dict) -> float:
             score = min(1.0, score + 0.1)
         return score
 
-    # Non-health: scoring ya awali (facility > wilaya > mkoa)
+    # Watumishi wa Umma: mkoa=0.5 → kada=+0.3 (→0.8) → wilaya=+0.2 (→1.0)
+    if cat in _UMMA:
+        score = 0.5
+        if a.get("cadre_code") and a.get("cadre_code") == b.get("cadre_code"):
+            score = min(1.0, score + 0.3)
+        for d in a_d:
+            if d.get("district_id") and b_st.get("district_id") == d["district_id"]:
+                score = min(1.0, score + 0.2)
+                break
+        return score
+
+    # Nyingine (TCU, NACTVET, VETA, Kilimo): facility > wilaya > mkoa
     score = 0.5
     for d in a_d:
         if _station_satisfies_destination(b_st, d):
