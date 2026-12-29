@@ -260,13 +260,16 @@ async def board(
             q["category"] = {"$in": ["tcu", "nactvet", "veta"]}
         else:
             q["category"] = my_category
-        # Afya: Wizara ya Afya aone Wizara ya Afya TU; TAMISEMI aone TAMISEMI TU
+        # Afya: sekta + kada lazima zilingane (ANO↔ANO, CO↔CO)
         my_sector = user.get("employment_sector")
         if my_category == "health":
             if my_sector == "wizara_afya":
                 q["employment_sector"] = "wizara_afya"
             elif my_sector == "tamisemi":
                 q["employment_sector"] = "tamisemi"
+            my_health_cadre = user.get("cadre_code")
+            if my_health_cadre:
+                q["cadre_code"] = my_health_cadre
     # Kichujio cha LEVEL/CADRE kwa elimu:
     # - Mwalimu wa Msingi → aone Msingi tu; Sekondari → Sekondari tu (level filter)
     # - Kada bila level (mf. Lab Tech) → aone kada yake moja kwa moja tu

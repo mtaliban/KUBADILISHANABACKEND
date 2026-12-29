@@ -47,14 +47,20 @@ def _compatible_cadres(a: dict, b: dict) -> bool:
     if cat in _EDUC_STRICT:
         return a.get("cadre_code") == b.get("cadre_code")
 
-    # Afya: sekta lazima ilingane — CO wa tamisemi hamuoni CO wa wizara_afya
+    # Afya: sekta + kada lazima zilingane — ANO↔ANO, CO↔CO tu
     if cat == "health":
         sec_a = a.get("employment_sector") or ""
         sec_b = b.get("employment_sector") or ""
-        # Kama sekta haijawekwa bado (data ya zamani) — ruhusu
         if not sec_a or not sec_b:
             return True
-        return sec_a == sec_b
+        if sec_a != sec_b:
+            return False
+        # Kada lazima ilingane (data ya zamani bila kada — ruhusu)
+        cadre_a = a.get("cadre_code") or ""
+        cadre_b = b.get("cadre_code") or ""
+        if not cadre_a or not cadre_b:
+            return True
+        return cadre_a == cadre_b
 
     # TCU, NACTVET, VETA, Kilimo, Watumishi wa Umma — idara tu inatosha
     return True
@@ -120,18 +126,26 @@ def match_score(a: dict, b: dict) -> float:
             score = min(1.0, score + 0.1)
         return score
 
-    # Watumishi wa Umma: mkoa=0.5 → kada=+0.3 (→0.8) → wilaya=+0.2 (→1.0)
+    # Watumishi wa Umma: mkoa=0.5 → kada=+0.2 (→0.7) → wilaya=+0.1 (→0.8) → elimu=+0.1 (→0.9) → miaka3+=+0.1 (→1.0)
     if cat in _UMMA:
         score = 0.5
         if a.get("cadre_code") and a.get("cadre_code") == b.get("cadre_code"):
-            score = min(1.0, score + 0.3)
+            score = min(1.0, score + 0.2)
         for d in a_d:
             if d.get("district_id") and b_st.get("district_id") == d["district_id"]:
-                score = min(1.0, score + 0.2)
+                score = min(1.0, score + 0.1)
                 break
+        edu_a = a.get("education_level") or ""
+        edu_b = b.get("education_level") or ""
+        if edu_a and edu_b and edu_a == edu_b:
+            score = min(1.0, score + 0.1)
+        years_a = int(a.get("years_of_service") or 0)
+        years_b = int(b.get("years_of_service") or 0)
+        if years_a >= 3 and years_b >= 3:
+            score = min(1.0, score + 0.1)
         return score
 
-    # Kilimo / Ufugaji / Uvuvi: mkoa=0.5 → wilaya=+0.3 (→0.8) → elimu=+0.2 (→1.0)
+    # Kilimo / Ufugaji / Uvuvi: mkoa=0.5 → wilaya=+0.3 (→0.8) → elimu=+0.1 (→0.9) → miaka3+=+0.1 (→1.0)
     if cat in _KILIMO:
         score = 0.5
         for d in a_d:
@@ -141,7 +155,11 @@ def match_score(a: dict, b: dict) -> float:
         edu_a = a.get("education_level") or ""
         edu_b = b.get("education_level") or ""
         if edu_a and edu_b and edu_a == edu_b:
-            score = min(1.0, score + 0.2)
+            score = min(1.0, score + 0.1)
+        years_a = int(a.get("years_of_service") or 0)
+        years_b = int(b.get("years_of_service") or 0)
+        if years_a >= 3 and years_b >= 3:
+            score = min(1.0, score + 0.1)
         return score
 
     # Elimu ya Juu (TCU / NACTVET / VETA): mkoa=0.5 → chuo_sawa=+0.5 (→1.0)
