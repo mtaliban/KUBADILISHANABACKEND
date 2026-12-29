@@ -94,23 +94,27 @@ def test_one_way_destination_satisfaction_returns_zero():
 # ─── score tiers ────────────────────────────────────────────────────
 
 def test_region_level_match_scores_0_65():
+    # Health region-only match now starts at 0.5 (new health scoring block)
     a = make_user()
     b = make_user(current_station=station(1, "Arusha"),
                   desired_destinations=[MWANZA_DEST])
-    assert match_score(a, b) == 0.65
+    assert match_score(a, b) == 0.5
 
 
 def test_district_level_match_scores_0_85():
+    # Health TAMISEMI district match = 0.8 (mkoa 0.5 + wilaya +0.3)
     a = make_user(desired_destinations=[
         {"region_id": 1, "region_name": "Arusha",
          "district_id": 101, "district_name": "Arusha Dc"},
     ])
     b = make_user(current_station=station(1, "Arusha", 101, "Arusha Dc"),
                   desired_destinations=[MWANZA_DEST])
-    assert match_score(a, b) == 0.85
+    assert match_score(a, b) == 0.8
 
 
 def test_facility_level_match_scores_1_0():
+    # Health TAMISEMI (no sector set): checks district_id only → 0.8 max.
+    # Facility (1.0) only applies to Wizara ya Afya (employment_sector="wizara_afya").
     a = make_user(desired_destinations=[
         {"region_id": 1, "region_name": "Arusha",
          "district_id": 101, "district_name": "Arusha Dc",
@@ -119,11 +123,11 @@ def test_facility_level_match_scores_1_0():
     b = make_user(current_station=station(1, "Arusha", 101, "Arusha Dc",
                                           "F123", "KCMC"),
                   desired_destinations=[MWANZA_DEST])
-    assert match_score(a, b) == 1.0
+    assert match_score(a, b) == 0.8
 
 
 def test_score_prefers_most_specific_destination():
-    # Two destinations for the same user: one region-level, one facility-level.
+    # Health TAMISEMI (no sector): district match = 0.8 regardless of facility.
     a = make_user(desired_destinations=[
         {"region_id": 1, "region_name": "Arusha", "district_id": None,
          "district_name": None, "facility_id": None, "facility_name": None},
@@ -133,7 +137,7 @@ def test_score_prefers_most_specific_destination():
     b = make_user(current_station=station(1, "Arusha", 101, "Arusha Dc",
                                           "F123", "KCMC"),
                   desired_destinations=[MWANZA_DEST])
-    assert match_score(a, b) == 1.0
+    assert match_score(a, b) == 0.8
 
 
 # ─── fix: destination ya WILAYA haifichi mtu wa mkoa ule ule ────────
@@ -157,9 +161,9 @@ def test_district_destination_same_region_still_matches():
     )
     s = match_score(a, b)
     assert s > 0
-    # a's destination (Chamwino) inatimizwa NA KWELI na station ya b (Chamwino)
-    # → district-level score 0.85. Kinyume chake ni mkoa tu → base 0.5.
-    assert s == 0.85
+    # a's destination (Chamwino) inatimizwa na station ya b (Chamwino)
+    # → health TAMISEMI district match 0.8. Kinyume chake ni mkoa tu → 0.5.
+    assert s == 0.8
 
 
 def test_district_destination_different_district_same_region_min_score():

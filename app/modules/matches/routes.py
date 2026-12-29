@@ -129,6 +129,7 @@ async def true_matches(user=Depends(current_user), limit: int = Query(50, le=200
             "is_verified": bool(other.get("is_verified")),
             "contact_enabled": bool(other.get("contact_enabled")),
             "years_of_service": other.get("years_of_service"),
+            "education_level": other.get("education_level"),
             "employment_sector": other.get("employment_sector"),
             "has_match": other.get("has_match", "hajapata"),
             "online": ws_manager.is_online(str(other["_id"])),

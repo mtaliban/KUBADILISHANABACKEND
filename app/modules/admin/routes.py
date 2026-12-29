@@ -89,6 +89,22 @@ def _escape_regex(q: str) -> str:
     return re.escape(q)
 
 
+def _phone_or_clauses(q: str, fields: list[str]) -> list[dict]:
+    """Build $or clauses for phone search, handling both local (0763...) and
+    international (+255763...) formats."""
+    patterns = [re.escape(q)]
+    if re.match(r'^0[67]\d{8}$', q):
+        patterns.append(re.escape('+255' + q[1:]))
+    elif re.match(r'^\+255[67]\d{8}$', q):
+        patterns.append(re.escape('0' + q[4:]))
+    elif re.match(r'^255[67]\d{8}$', q):
+        patterns.append(re.escape('+' + q))
+        patterns.append(re.escape('0' + q[3:]))
+    return [
+        {field: {"$regex": p}} for p in patterns for field in fields
+    ]
+
+
 def _as_object_id(user_id: str) -> ObjectId:
     if not _is_valid_object_id(user_id):
         raise HTTPException(400, "Invalid user_id")
@@ -233,7 +249,13 @@ async def list_users(_=Depends(current_admin),
                 created["$lte"] = datetime(d.year, d.month, d.day, 23, 59, 59, tzinfo=timezone.utc)
             except Exception: pass
         if created: qd["created_at"] = created
-    if q: qd["$or"] = [{"full_name": {"$regex": _escape_regex(q), "$options": "i"}}, {"phone_primary": {"$regex": _escape_regex(q)}}, {"phone_alt": {"$regex": _escape_regex(q)}}, {"email": {"$regex": _escape_regex(q), "$options": "i"}}, {"cadre_code": {"$regex": _escape_regex(q), "$options": "i"}}, {"cadre_display": {"$regex": _escape_regex(q), "$options": "i"}}]
+    if q: qd["$or"] = [
+            {"full_name": {"$regex": _escape_regex(q), "$options": "i"}},
+            *_phone_or_clauses(q, ["phone_primary", "phone_alt"]),
+            {"email": {"$regex": _escape_regex(q), "$options": "i"}},
+            {"cadre_code": {"$regex": _escape_regex(q), "$options": "i"}},
+            {"cadre_display": {"$regex": _escape_regex(q), "$options": "i"}},
+        ]
     import asyncio as _aio
     # Fields zinazohitajika tu — password_hash haikutumwa kwa usalama
     _PROJ = {"password_hash": 0, "otp_hash": 0, "otp_expires_at": 0, "fcm_tokens": 0}
