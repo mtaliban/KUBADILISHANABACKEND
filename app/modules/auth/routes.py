@@ -328,6 +328,7 @@ async def me(user=Depends(current_user)):
         "employment_sector": user.get("employment_sector"),
         "subjects": user.get("subjects", []),
         "years_of_service": user.get("years_of_service"),
+        "education_level": user.get("education_level"),
         "current_station": user["current_station"],
         "desired_destinations": user.get("desired_destinations", []),
         "status": user.get("status", "active"),
