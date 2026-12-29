@@ -255,9 +255,7 @@ async def board(
         # utawala (legacy) na watumishi_wa_umma ni idara moja — wanaonana pamoja
         if my_category in ("watumishi_wa_umma", "utawala"):
             q["category"] = {"$in": ["watumishi_wa_umma", "utawala"]}
-        # TCU / NACTVET / VETA — Elimu ya Juu ni idara moja
-        elif my_category in ("tcu", "nactvet", "veta"):
-            q["category"] = {"$in": ["tcu", "nactvet", "veta"]}
+        # TCU↔TCU tu, NACTVET↔NACTVET tu, VETA↔VETA tu
         else:
             q["category"] = my_category
         # Afya: sekta + kada lazima zilingane (ANO↔ANO, CO↔CO)

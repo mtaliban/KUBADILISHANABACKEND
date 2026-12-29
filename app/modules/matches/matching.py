@@ -34,8 +34,7 @@ def _same_category(cat_a: str, cat_b: str) -> bool:
         return True
     if cat_a in _KILIMO and cat_b in _KILIMO:
         return True
-    if cat_a in _ELIMU_JUU and cat_b in _ELIMU_JUU:
-        return True
+    # TCU↔TCU tu, NACTVET↔NACTVET tu, VETA↔VETA tu — hazibadilishani
     return False
 
 
@@ -183,6 +182,23 @@ def match_score(a: dict, b: dict) -> float:
             score = min(1.0, score + 0.1)
         return score
 
+    # Elimu (msingi/sekondari/lab): mkoa=0.80 → wilaya=1.0 → elimu=+0.10 → miaka3+=+0.10
+    if cat in _EDUC_STRICT:
+        score = 0.80
+        for d in a_d:
+            if d.get("district_id") and b_st.get("district_id") == d["district_id"]:
+                score = 1.0
+                break
+        edu_a = a.get("education_level") or ""
+        edu_b = b.get("education_level") or ""
+        if edu_a and edu_b and edu_a == edu_b:
+            score = min(1.0, score + 0.1)
+        years_a = int(a.get("years_of_service") or 0)
+        years_b = int(b.get("years_of_service") or 0)
+        if years_a >= 3 and years_b >= 3:
+            score = min(1.0, score + 0.1)
+        return score
+
     # Nyingine: facility > wilaya > mkoa
     score = 0.5
     for d in a_d:
@@ -203,10 +219,8 @@ def _build_candidate_query(user: dict) -> dict:
         cat_q = {"$in": list(_UMMA)}
     elif cat in _KILIMO:
         cat_q = {"$in": list(_KILIMO)}
-    elif cat in _ELIMU_JUU:
-        cat_q = {"$in": list(_ELIMU_JUU)}
     else:
-        cat_q = cat
+        cat_q = cat  # tcu→tcu, nactvet→nactvet, veta→veta peke yake
     base = {"_id": {"$ne": uid}, "category": cat_q, "status": "active"}
 
     # Elimu: query ya hali ya juu — cadre_code tu

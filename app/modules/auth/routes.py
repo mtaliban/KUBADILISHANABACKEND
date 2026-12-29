@@ -136,10 +136,12 @@ async def register(body: RegisterRequest):
         if cadre.get("requires_subjects") and len(body.subjects) < 2:
             raise HTTPException(422, "Lazima chagua masomo 2 — ni lazima kabisa")
     else:
-        # cadre_code tupu inaruhusiwa TU kwa idara isiyo na kada yoyote — kama
-        # idara ina kada, mtumiaji lazima achague moja (siyo njia ya kuepuka).
-        if await db.cadres.find_one({"category": body.category}, {"_id": 1}):
-            raise HTTPException(422, "Idara hii ina kada — chagua kada yako")
+        # Elimu ya Juu (TCU/NACTVET/VETA): kada ni hiari — cheo na ngazi
+        # zinahifadhiwa kando; matching inategemea category peke yake.
+        _OPTIONAL_CADRE = {"tcu", "nactvet", "veta"}
+        if body.category not in _OPTIONAL_CADRE:
+            if await db.cadres.find_one({"category": body.category}, {"_id": 1}):
+                raise HTTPException(422, "Idara hii ina kada — chagua kada yako")
 
     cadre_display = cadre["display_name"] if cadre else ""
     # Sector + salary_scheme kutoka kada (kwa matching na kadi za board)
