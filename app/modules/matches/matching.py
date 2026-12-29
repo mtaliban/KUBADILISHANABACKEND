@@ -10,12 +10,15 @@ Sheria za ufanani wa kada:
   - TCU / NACTVET / VETA: idara (category) tu inatosha — kada zote za
     TCU zinaonana, NACTVET zinaonana, n.k.
   - Watumishi wa Umma / Utawala: idara yoyote kati ya hizi mbili inaonana.
-  - Kilimo: idara tu — kada zote za kilimo zinaonana."""
+  - Kilimo / Ufugaji / Uvuvi: idara moja — zinaonana zote."""
 from datetime import datetime, timezone
 from typing import Iterable
 
 # Legacy "utawala" na "watumishi_wa_umma" ni idara moja — treat kama sawa
 _UMMA = {"watumishi_wa_umma", "utawala"}
+
+# Kilimo / Ufugaji / Uvuvi — idara moja
+_KILIMO = {"kilimo", "agriculture", "ufugaji", "uvuvi"}
 
 # Elimu — kada zinazohitaji ufanani wa hali ya juu
 _EDUC_STRICT = {"education"}
@@ -24,7 +27,11 @@ _EDUC_STRICT = {"education"}
 def _same_category(cat_a: str, cat_b: str) -> bool:
     if cat_a == cat_b:
         return True
-    return cat_a in _UMMA and cat_b in _UMMA
+    if cat_a in _UMMA and cat_b in _UMMA:
+        return True
+    if cat_a in _KILIMO and cat_b in _KILIMO:
+        return True
+    return False
 
 
 def _compatible_cadres(a: dict, b: dict) -> bool:
@@ -119,17 +126,26 @@ def match_score(a: dict, b: dict) -> float:
                 break
         return score
 
-    # Nyingine (TCU, NACTVET, VETA, Kilimo): facility > wilaya > mkoa
+    # Kilimo / Ufugaji / Uvuvi: mkoa=0.5 → wilaya=+0.3 (→0.8) → elimu=+0.2 (→1.0)
+    if cat in _KILIMO:
+        score = 0.5
+        for d in a_d:
+            if d.get("district_id") and b_st.get("district_id") == d["district_id"]:
+                score = min(1.0, score + 0.3)
+                break
+        edu_a = a.get("education_level") or ""
+        edu_b = b.get("education_level") or ""
+        if edu_a and edu_b and edu_a == edu_b:
+            score = min(1.0, score + 0.2)
+        return score
+
+    # Nyingine (TCU, NACTVET, VETA): facility > wilaya > mkoa
     score = 0.5
     for d in a_d:
         if _station_satisfies_destination(b_st, d):
             if d.get("facility_id"): score = max(score, 1.0)
             elif d.get("district_id"): score = max(score, 0.85)
             else: score = max(score, 0.65)
-    edu_a = a.get("education_level") or ""
-    edu_b = b.get("education_level") or ""
-    if edu_a and edu_b and edu_a == edu_b:
-        score = min(1.0, score + 0.05)
     return score
 
 
@@ -139,7 +155,12 @@ def _build_candidate_query(user: dict) -> dict:
     uid = user["_id"]
 
     # Msingi: idara moja, hali ya kazi, siyo yeye mwenyewe
-    cat_q = {"$in": list(_UMMA)} if cat in _UMMA else cat
+    if cat in _UMMA:
+        cat_q = {"$in": list(_UMMA)}
+    elif cat in _KILIMO:
+        cat_q = {"$in": list(_KILIMO)}
+    else:
+        cat_q = cat
     base = {"_id": {"$ne": uid}, "category": cat_q, "status": "active"}
 
     # Elimu: query ya hali ya juu — cadre_code tu
@@ -154,7 +175,7 @@ def _build_candidate_query(user: dict) -> dict:
             base["employment_sector"] = sec
         return base
 
-    # Nyingine (TCU, NACTVET, VETA, Kilimo, Utawala): idara tu inatosha
+    # Nyingine (TCU, NACTVET, VETA): idara tu inatosha
     return base
 
 
