@@ -255,6 +255,9 @@ async def board(
         # utawala (legacy) na watumishi_wa_umma ni idara moja — wanaonana pamoja
         if my_category in ("watumishi_wa_umma", "utawala"):
             q["category"] = {"$in": ["watumishi_wa_umma", "utawala"]}
+        # TCU / NACTVET / VETA — Elimu ya Juu ni idara moja
+        elif my_category in ("tcu", "nactvet", "veta"):
+            q["category"] = {"$in": ["tcu", "nactvet", "veta"]}
         else:
             q["category"] = my_category
         # Afya: Wizara ya Afya aone Wizara ya Afya TU; TAMISEMI aone TAMISEMI TU
@@ -369,14 +372,21 @@ async def board(
         stat_total = len(raw)
         candidates = []
         for u in raw[:limit]:
-            # Score: 0.5 = mkoa tu; 0.65 = region-level dest; 0.85 = wilaya sawa;
-            # 1.0 = kituo sawa. (Sawa na matching.match_score.)
+            # Score (sawa na matching.match_score)
+            # TCU/NACTVET/VETA: mkoa=0.5 → chuo_sawa=+0.5 (→1.0); hakuna wilaya.
+            # Nyingine: 0.5 = mkoa; 0.65 = region dest; 0.85 = wilaya; 1.0 = kituo.
             score = 0.5
-            for d in (u.get("desired_destinations") or []):
-                if _station_satisfies_destination(my_station, d):
-                    if d.get("facility_id"): score = max(score, 1.0)
-                    elif d.get("district_id"): score = max(score, 0.85)
-                    else: score = max(score, 0.65)
+            if my_category in ("tcu", "nactvet", "veta"):
+                for d in (u.get("desired_destinations") or []):
+                    if d.get("facility_id") and my_station.get("facility_id") == d["facility_id"]:
+                        score = 1.0
+                        break
+            else:
+                for d in (u.get("desired_destinations") or []):
+                    if _station_satisfies_destination(my_station, d):
+                        if d.get("facility_id"): score = max(score, 1.0)
+                        elif d.get("district_id"): score = max(score, 0.85)
+                        else: score = max(score, 0.65)
             c = _candidate_out(u, score, my_station)
             candidates.append(c)
     else:

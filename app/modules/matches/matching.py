@@ -20,6 +20,9 @@ _UMMA = {"watumishi_wa_umma", "utawala"}
 # Kilimo / Ufugaji / Uvuvi — idara moja
 _KILIMO = {"kilimo", "agriculture", "ufugaji", "uvuvi"}
 
+# Elimu ya Juu — TCU / NACTVET / VETA — idara moja
+_ELIMU_JUU = {"tcu", "nactvet", "veta"}
+
 # Elimu — kada zinazohitaji ufanani wa hali ya juu
 _EDUC_STRICT = {"education"}
 
@@ -30,6 +33,8 @@ def _same_category(cat_a: str, cat_b: str) -> bool:
     if cat_a in _UMMA and cat_b in _UMMA:
         return True
     if cat_a in _KILIMO and cat_b in _KILIMO:
+        return True
+    if cat_a in _ELIMU_JUU and cat_b in _ELIMU_JUU:
         return True
     return False
 
@@ -139,7 +144,16 @@ def match_score(a: dict, b: dict) -> float:
             score = min(1.0, score + 0.2)
         return score
 
-    # Nyingine (TCU, NACTVET, VETA): facility > wilaya > mkoa
+    # Elimu ya Juu (TCU / NACTVET / VETA): mkoa=0.5 → chuo_sawa=+0.5 (→1.0)
+    if cat in _ELIMU_JUU:
+        score = 0.5
+        for d in a_d:
+            if d.get("facility_id") and b_st.get("facility_id") == d["facility_id"]:
+                score = 1.0
+                break
+        return score
+
+    # Nyingine: facility > wilaya > mkoa
     score = 0.5
     for d in a_d:
         if _station_satisfies_destination(b_st, d):
@@ -159,6 +173,8 @@ def _build_candidate_query(user: dict) -> dict:
         cat_q = {"$in": list(_UMMA)}
     elif cat in _KILIMO:
         cat_q = {"$in": list(_KILIMO)}
+    elif cat in _ELIMU_JUU:
+        cat_q = {"$in": list(_ELIMU_JUU)}
     else:
         cat_q = cat
     base = {"_id": {"$ne": uid}, "category": cat_q, "status": "active"}
