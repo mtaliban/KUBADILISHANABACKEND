@@ -162,13 +162,25 @@ def match_score(a: dict, b: dict) -> float:
             score = min(1.0, score + 0.1)
         return score
 
-    # Elimu ya Juu (TCU / NACTVET / VETA): mkoa=0.5 → chuo_sawa=+0.5 (→1.0)
+    # Elimu ya Juu (TCU/NACTVET/VETA): mkoa=0.5 → chuo=+0.2 (→0.7) → cheo=+0.1 (→0.8) → elimu=+0.1 (→0.9) → miaka3+=+0.1 (→1.0)
     if cat in _ELIMU_JUU:
         score = 0.5
         for d in a_d:
             if d.get("facility_id") and b_st.get("facility_id") == d["facility_id"]:
-                score = 1.0
+                score = min(1.0, score + 0.2)
                 break
+        cheo_a = (a.get("cheo") or "").strip().lower()
+        cheo_b = (b.get("cheo") or "").strip().lower()
+        if cheo_a and cheo_b and cheo_a == cheo_b:
+            score = min(1.0, score + 0.1)
+        edu_a = a.get("education_level") or ""
+        edu_b = b.get("education_level") or ""
+        if edu_a and edu_b and edu_a == edu_b:
+            score = min(1.0, score + 0.1)
+        years_a = int(a.get("years_of_service") or 0)
+        years_b = int(b.get("years_of_service") or 0)
+        if years_a >= 3 and years_b >= 3:
+            score = min(1.0, score + 0.1)
         return score
 
     # Nyingine: facility > wilaya > mkoa
