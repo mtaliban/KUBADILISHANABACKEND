@@ -83,12 +83,21 @@ def match_score(a: dict, b: dict) -> float:
         return 0.0
     cat = a.get("category", "")
 
-    # Afya: mkoa (0.5) → facility/wilaya inafanana (0.8) + elimu (+0.1) + miaka 3+ (+0.1)
+    # Afya: mkoa=0.5 → kituo/wilaya=+0.3 (→0.8) → elimu=+0.1 (→0.9) → miaka 3+=+0.1 (→1.0)
+    # TAMISEMI na Wizara ya Afya zinachanganuliwa kando
     if cat == "health":
         score = 0.5
-        for d in a_d:
-            if _station_satisfies_destination(b_st, d):
-                score = max(score, 0.8)
+        sec = a.get("employment_sector", "")
+        if sec == "wizara_afya":
+            # Wizara: hospitali ile ile (facility_id)
+            for d in a_d:
+                if d.get("facility_id") and b_st.get("facility_id") == d["facility_id"]:
+                    score = max(score, 0.8)
+        else:
+            # TAMISEMI: wilaya ile ile (district_id)
+            for d in a_d:
+                if d.get("district_id") and b_st.get("district_id") == d["district_id"]:
+                    score = max(score, 0.8)
         edu_a = a.get("education_level") or ""
         edu_b = b.get("education_level") or ""
         if edu_a and edu_b and edu_a == edu_b:
