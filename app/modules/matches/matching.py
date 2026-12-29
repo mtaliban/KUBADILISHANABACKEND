@@ -175,12 +175,12 @@ def match_score(a: dict, b: dict) -> float:
             score = min(1.0, score + 0.1)
         return score
 
-    # Elimu (msingi/sekondari/lab): mkoa=0.80 → wilaya=1.0 → elimu=+0.10 → miaka3+=+0.10
+    # Elimu (msingi/sekondari/lab): mkoa=0.80 → wilaya=0.85 → elimu=+0.10 → miaka3+=+0.10 → cap 1.0
     if cat in _EDUC_STRICT:
         score = 0.80
         for d in a_d:
             if d.get("district_id") and b_st.get("district_id") == d["district_id"]:
-                score = 1.0
+                score = 0.85
                 break
         edu_a = a.get("education_level") or ""
         edu_b = b.get("education_level") or ""
