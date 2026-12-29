@@ -46,20 +46,15 @@ def _compatible_cadres(a: dict, b: dict) -> bool:
     if cat in _EDUC_STRICT:
         return a.get("cadre_code") == b.get("cadre_code")
 
-    # Afya: sekta lazima zilingane (kama zote zimetajwa); kadre lazima ilingane — ANO↔ANO, CO↔CO tu
+    # Afya: sekta lazima zilingane (kama zote zimetajwa) — kada haisaidii gate
     if cat == "health":
         sec_a = a.get("employment_sector") or ""
         sec_b = b.get("employment_sector") or ""
         if sec_a and sec_b and sec_a != sec_b:
             return False
-        # Kada lazima ilingane (data ya zamani bila kada — ruhusu)
-        cadre_a = a.get("cadre_code") or ""
-        cadre_b = b.get("cadre_code") or ""
-        if not cadre_a or not cadre_b:
-            return True
-        return cadre_a == cadre_b
+        return True
 
-    # TCU, NACTVET, VETA, Kilimo, Watumishi wa Umma — idara tu inatosha
+    # TCU, NACTVET, VETA, Kilimo, Utawala, Watumishi wa Umma — category inatosha, kada haisaidii gate
     return True
 
 

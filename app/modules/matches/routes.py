@@ -259,16 +259,13 @@ async def board(
         # TCU↔TCU tu, NACTVET↔NACTVET tu, VETA↔VETA tu
         else:
             q["category"] = my_category
-        # Afya: sekta + kada lazima zilingane (ANO↔ANO, CO↔CO)
+        # Afya: sekta inatosha — kada haisaidii gate
         my_sector = user.get("employment_sector")
         if my_category == "health":
             if my_sector == "wizara_afya":
                 q["employment_sector"] = "wizara_afya"
             elif my_sector == "tamisemi":
                 q["employment_sector"] = "tamisemi"
-            my_health_cadre = user.get("cadre_code")
-            if my_health_cadre:
-                q["cadre_code"] = my_health_cadre
     # Kichujio cha LEVEL/CADRE kwa elimu:
     # - Mwalimu wa Msingi → aone Msingi tu; Sekondari → Sekondari tu (level filter)
     # - Kada bila level (mf. Lab Tech) → aone kada yake moja kwa moja tu

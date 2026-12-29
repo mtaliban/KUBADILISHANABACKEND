@@ -82,14 +82,14 @@ def _auth(token: str) -> dict:
 # ─── /matches/board ─────────────────────────────────────────────────
 
 async def test_board_incoming_same_category_all_cadres(app, db, client):
-    """Idara yako + kada YAKO tu (CO → CO, NO hawaonekani) wanaotaka kuja mkoa wako."""
+    """Afya: kada ZOTE za sekta moja zinaonana — CO + Nurse wanaonana; Mwalimu haonekani."""
     me = _user("+255711000001", region_id=4, region_name="Dodoma", district_id=401,
                district_name="Chamwino Dc", dest_region_ids=[1])  # CO afya, nataka Dar
     cand_co = _user("+255711000002", region_id=1, region_name="Dar Es Salaam", district_id=101,
                     district_name="Ilala Mc", dest_region_ids=[4])  # CO Dar → nataka Dodoma
     cand_nurse = _user("+255711000003", region_id=1, region_name="Dar Es Salaam", district_id=102,
                        district_name="Kinondoni Mc", cadre="NO", cadre_display="Nurse Officer",
-                       dest_region_ids=[4])  # KADA TOFAUTI (NO) — HAIONEKANI kwa CO
+                       dest_region_ids=[4])  # Nurse — anaonekana (sekta moja, kada haisaidii gate)
     cand_mwanza = _user("+255711000004", region_id=17, region_name="Mwanza", district_id=1701,
                         district_name="Nyamagana Dc", dest_region_ids=[4])  # CO Mwanza → anataka Dodoma
     teacher = _user("+255711000005", region_id=1, region_name="Dar Es Salaam", district_id=101,
@@ -104,12 +104,11 @@ async def test_board_incoming_same_category_all_cadres(app, db, client):
     assert res.status_code == 200
     body = res.json()
     assert body["scope"] == "incoming"
-    # CO tu (ANO↔ANO, CO↔CO) — Nurse haionekani; CO wa Mwanza anaonekana
-    assert body["total"] == 2
+    # CO + Nurse + CO wa Mwanza — wote wanaonana (afya, sekta haijakusanywa → wote)
+    assert body["total"] == 3
     ids = {c["user_id"] for c in body["candidates"]}
-    assert ids == {str(cand_co["_id"]), str(cand_mwanza["_id"])}
-    # Nurse (NO cadre) na Mwalimu (education) hawaonekani
-    assert str(cand_nurse["_id"]) not in ids
+    assert ids == {str(cand_co["_id"]), str(cand_nurse["_id"]), str(cand_mwanza["_id"])}
+    # Mwalimu (education) haonekani kwa mtumiaji wa afya
     assert str(teacher["_id"]) not in ids
     # Stats zinagawanya kwa mkoa/district/wilaya ya candidate
     assert {r["region_name"] for r in body["by_region"]} == {"Dar Es Salaam", "Mwanza"}

@@ -218,14 +218,15 @@ async def test_find_matches_returns_only_valid_pairs_sorted_by_score(db):
 
     results = await find_matches_for_user(db, me)
 
-    assert len(results) == 2
+    # perfect + region_only + wrong_cadre (afya: kada haisaidii gate — wote wanaonana)
+    assert len(results) == 3
     # Sorted best-first.
-    assert results[0]["score"] > results[1]["score"]
+    assert results[0]["score"] >= results[1]["score"]
     candidates = {r["candidate"]["user_id"] for r in results}
     assert str(perfect["_id"]) in candidates
     assert str(region_only["_id"]) in candidates
-    # Non-matching users are excluded.
-    assert str(wrong_cadre["_id"]) not in candidates
+    assert str(wrong_cadre["_id"]) in candidates
+    # one_way haionekani — destination si ya pande zote mbili
     assert str(one_way["_id"]) not in candidates
     # Candidate payload exposes everything the dashboard needs.
     first = results[0]
